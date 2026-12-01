@@ -227,12 +227,12 @@ const INCIDENTS=[
   reason:'Two people with agitated posture and one shove. Contact ended within 3 s.',sig:['Shove detected','Aggression score 0.62'],ex:[[80,'M. Rivera','Team A de-escalated. Resolved.']]})
 ];
 const ROLES={
- operator:{name:'Security Operator',user:'M. Rivera',ini:'MR',nav:['command','incidents','map','ops','health'],home:'command'},
- nurse:{name:'Charge Nurse · Level 2',user:'D. Patel',ini:'DP',nav:['command','map','reports'],home:'command'},
- manager:{name:'Security Manager',user:'J. Okafor',ini:'JO',nav:['command','incidents','map','ops','analytics','reports','health'],home:'command'},
+ operator:{name:'Security Operator',user:'M. Rivera',ini:'MR',nav:['incidents','map','ops','health'],home:'incidents'},
+ nurse:{name:'Charge Nurse · Level 2',user:'D. Patel',ini:'DP',nav:['map','reports'],home:'map'},
+ manager:{name:'Security Manager',user:'J. Okafor',ini:'JO',nav:['incidents','map','ops','analytics','reports','health'],home:'incidents'},
  admin:{name:'Risk & Compliance',user:'S. Whitfield',ini:'SW',nav:['analytics','incidents','ops','reports','rules','compliance','health'],home:'analytics'}
 };
-const NAV={command:'Command Center',incidents:'Incidents',map:'Floor Map',ops:'Operations',analytics:'Analytics',reports:'AI Reports',rules:'Detection Rules',compliance:'Privacy & Audit',health:'System Health'};
+const NAV={incidents:'Incidents',map:'Floor Map',ops:'Operations',analytics:'Analytics',reports:'AI Reports',rules:'Detection Rules',compliance:'Privacy & Audit',health:'System Health'};
 const RULES=[
  {t:'fall',n:'Patient fall detection',on:true,s:70,z:'All patient floors',sch:'24/7',ch:['Console','Push','Nurse-call'],esc:2},
  {t:'bedexit',n:'Bed exit (fall-risk beds)',on:true,s:60,z:'ICU, Ward A, Ward B',sch:'24/7',ch:['Console','Nurse-call'],esc:3},
@@ -256,7 +256,7 @@ const AUDIT=[
  [BASE-9*60,'S. Whitfield','Risk & Compliance','Opened audit log','All users'],
  [BASE-4*60,'M. Rivera','Security Operator','Viewed incident clip','INC-2042']
 ].map(a=>({ts:a[0],user:a[1],role:a[2],act:a[3],obj:a[4]}));
-const S={role:'operator',view:'command',sel:'INC-2043',feed:'active',type:'',q:'',stF:'',floor:3,frame:1,privacy:true,modal:null,toast:'',repKind:'shift',repShift:'live',repInc:'INC-2043',rep:null,repShown:0,camF:'all',resp:{},rules:RULES};
+const S={role:'operator',view:'incidents',sel:'INC-2043',type:'',q:'',stF:'',floor:3,frame:1,privacy:true,modal:null,toast:'',repKind:'shift',repShift:'live',repInc:'INC-2043',rep:null,repShown:0,camF:'all',resp:{},rules:RULES};
 const SEVR={critical:0,high:1,medium:2,low:3};
 const isActive=i=>i.status==='New'||i.status==='Acknowledged'||i.status==='Dispatched';
 const stKey=s=>s==='False alarm'?'False':s;
@@ -363,23 +363,6 @@ function detail(i){
  <div class="acts">${btns}<span class="spacer"></span><button class="btn sm" data-act="tomap" data-id="${i.id}">View on map</button><button class="btn sm" data-act="toreport" data-id="${i.id}">Generate report</button></div></div>`;
 }
 /* ---------- views ---------- */
-function vCommand(){
- const L=INCIDENTS.filter(visible),A=L.filter(isActive),nurse=S.role==='nurse';
- const cams=CAMS.filter(c=>!nurse||c.floor===2),on=cams.filter(c=>c.status==='online').length;
- let list=L.filter(i=>(S.feed==='all'||isActive(i))&&(!S.type||i.type===S.type)).sort(byPri);
- const away=nurse?A.filter(i=>i.floor!==2):[];
- const codes=(S.role==='operator'||S.role==='manager')?`<div class="codes"><span class="muted" style="align-self:center;font-size:12px">Facility codes</span>${[['pink','Code Pink','Infant abduction'],['red','Code Red','Fire'],['silver','Code Silver','Active threat'],['lock','Lockdown','Secure doors']].map(c=>`<button class="btn code ${c[0]}" data-act="code" data-c="${c[1]}|${c[2]}">${c[1]}<span class="muted"> · ${c[2]}</span></button>`).join('')}</div>`:'';
- return `<h1>${nurse?'Level 2 unit alerts':'Command Center'}</h1><p class="sub">${nurse?'Patient-safety alerts for ICU, Ward A, Ward B and Cardiac Step-down. Critical fire and infant alerts elsewhere appear here too.':'Live incident feed for St. Meridian Medical Center. Video is stored only for incidents.'}</p>
- ${away.length?`<div class="banner"><b>Hospital-wide:</b> ${away.map(i=>`${TYPES[i.type].l} on ${FLOORS[i.floor].name} (${i.zone})`).join(' · ')}</div>`:''}
- <div class="kpis">${tile('Open incidents',A.length,A.filter(i=>i.status==='New').length+' awaiting acknowledgement')}${tile('Falls open',A.filter(i=>i.type==='fall').length,L.filter(i=>i.type==='fall').length+' today')}${nurse?tile('Bed-exit warnings',L.filter(i=>i.type==='bedexit').length,'Caught before a fall'):tile('Violence open',A.filter(i=>i.type==='violence').length,L.filter(i=>i.type==='violence').length+' today','crit')}${tile('Median time to acknowledge','0:42','Last 24 h, target 1:00')}${tile('Cameras online',on+' / '+cams.length,(cams.length-on)+' need attention')}</div>
- <div class="grid2" style="margin-bottom:12px"><div class="panel"><h2>Fall prevention and response</h2><div class="row" style="gap:22px;margin-top:8px"><div><div class="mono" style="font-size:20px">${L.filter(i=>i.type==='bedexit').length}</div><div class="muted" style="font-size:12px">Bed-exit warnings, before a fall</div></div><div><div class="mono" style="font-size:20px">1m 10s</div><div class="muted" style="font-size:12px">Avg time to reach patient</div></div><div><div class="mono" style="font-size:20px">14</div><div class="muted" style="font-size:12px">Fall-risk beds watched</div></div></div></div>
-${nurse?'<div class="panel"><h2>Level 2 right now</h2><div class="row" style="gap:22px;margin-top:8px"><div><div class="mono" style="font-size:20px">4</div><div class="muted" style="font-size:12px">Units covered</div></div><div><div class="mono" style="font-size:20px">7 / 8</div><div class="muted" style="font-size:12px">Unit cameras online</div></div><div><div class="mono" style="font-size:20px">2</div><div class="muted" style="font-size:12px">Nurses on call</div></div></div></div>':` <div class="panel"><h2>Violence and aggression</h2><div class="row" style="gap:22px;margin-top:8px"><div><div class="mono" style="font-size:20px">${L.filter(i=>i.type==='violence'&&i.lvl<=1).length}</div><div class="muted" style="font-size:12px">Caught before physical contact</div></div><div><div class="mono" style="font-size:20px">ER Waiting</div><div class="muted" style="font-size:12px">Hotspot today</div></div><div><div class="mono" style="font-size:20px">2m 05s</div><div class="muted" style="font-size:12px">Avg time to officer on scene</div></div></div></div>`}</div>
- ${codes}
- <div class="md"><div><div class="filters"><div class="seg" role="group" aria-label="Feed filter"><button data-act="feed" data-v="active" aria-pressed="${S.feed==='active'}">Open</button><button data-act="feed" data-v="all" aria-pressed="${S.feed==='all'}">All today</button></div>
- ${[['','All types'],['fall','Falls'],['violence','Violence']].map(x=>`<button class="chip" data-act="qt" data-v="${x[0]}" aria-pressed="${S.type===x[0]}">${x[1]}</button>`).join('')}</div>
- <div class="list">${list.map(feedCard).join('')||'<div class="panel empty">No incidents match.</div>'}</div></div>
- <div class="pane">${detail(find(S.sel))}</div></div>`;
-}
 function vIncidents(){
  let L=INCIDENTS.filter(visible).filter(i=>(!S.stF||(S.stF==='open'?isActive(i):!isActive(i)))&&(!S.type||i.type===S.type)&&(!S.q||(i.id+i.title+i.zone).toLowerCase().includes(S.q.toLowerCase()))).sort((a,b)=>b.ts-a.ts);
  return `<h1>Incidents</h1><p class="sub">Searchable history with evidence, response and outcome.</p>
@@ -525,10 +508,10 @@ function vOps(){
 }
 /* ---------- shell + events ---------- */
 const app=document.getElementById('app');
-const VIEWS={command:vCommand,incidents:vIncidents,map:vMap,analytics:vAnalytics,reports:vReports,rules:vRules,ops:vOps,compliance:vCompliance,health:vHealth};
+const VIEWS={incidents:vIncidents,map:vMap,analytics:vAnalytics,reports:vReports,rules:vRules,ops:vOps,compliance:vCompliance,health:vHealth};
 function shell(){
  const R=ROLES[S.role],open=INCIDENTS.filter(visible).filter(isActive).length;
- const nav=R.nav.map(k=>`<button data-act="nav" data-v="${k}" ${S.view===k?'aria-current="page"':''}><span>${k==='command'&&S.role==='nurse'?'Unit Alerts':NAV[k]}</span>${(k==='command'||k==='incidents')&&open?`<span class="cnt">${open}</span>`:''}</button>`).join('');
+ const nav=R.nav.map(k=>`<button data-act="nav" data-v="${k}" ${S.view===k?'aria-current="page"':''}><span>${NAV[k]}</span>${k==='incidents'&&open?`<span class="cnt">${open}</span>`:''}</button>`).join('');
  return `<header class="top"><div class="brand"><span class="mialo">Mialo<b>.AI</b></span><span class="prod">HospitalSense</span></div><span class="site">St. Meridian Medical Center</span><span class="demo">DEMO ENVIRONMENT</span><span class="spacer"></span>
  <span class="viewas">View as</span><select class="sel" data-chg="role" aria-label="View as role">${Object.keys(ROLES).map(k=>`<option value="${k}"${S.role===k?' selected':''}>${ROLES[k].name}</option>`).join('')}</select><span class="clock" id="clk">${fmt(NOW())}</span><span class="av" title="${R.user}">${R.ini}</span></header>
  <nav class="nav" aria-label="Main">${nav}<div class="who">Signed in as<br><b style="color:var(--text)">${R.user}</b><br>${R.name}</div></nav>
@@ -558,9 +541,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
  else if(a==='pick'){S.sel=d.id;S.frame=1;render()}
  else if(['ack','dispatch','escalate','resolve','false','reopen'].includes(a))doAct(a,d.id);
  else if(a==='opst'){S.opsTab=d.v;render()}
- else if(a==='qt'){S.type=d.v;render()}
  else if(a==='chk'){const i=find(d.id);i.chk[+d.n]=!i.chk[+d.n];log('Updated post-fall checklist',d.id);render()}
- else if(a==='feed'){S.feed=d.v;render()}
  else if(a==='stf'){S.stF=d.v;render()}
  else if(a==='floor'){S.floor=+d.v;render()}
  else if(a==='frame'){S.frame=+d.n;render()}

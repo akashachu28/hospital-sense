@@ -1,135 +1,175 @@
 "use client";
 
-import { useState } from "react";
-import { RULES, TYPE_LABEL, type DetectionRule } from "@/lib/data";
+import { useEffect, useState } from "react";
+import { RULES, type DetectionRule } from "@/lib/data";
+// Shared look-and-feel pieces exported from the Command Center file.
+// Adjust the path if CommandCenter.tsx lives somewhere else in your project.
+import { Icon, Chip, Btn, TYPES, FOCUS, CARD } from "@/components/CommandCenter";
 
-const TYPE_ICONS: Record<string, string> = {
-  fall: "🤕", violence: "⚡", restricted: "🔒", infant: "👶",
-  fire: "🔥", wandering: "🚶", bedexit: "🛏", crowd: "👥",
-  duress: "🆘", tamper: "📷", object: "📦",
+type Role = "operator" | "nurse" | "manager" | "admin";
+
+/** Every channel a rule can notify. Any extra channel already on a rule is shown too. */
+const CHANNELS = ["Console", "Push", "Pager", "SMS", "Nurse-call", "Overhead", "Email"];
+
+type Props = {
+  /** Only Risk & Compliance (admin) can edit rules; everyone else gets a read-only view. */
+  role?: Role;
 };
 
-export default function RulesPage() {
+export default function RulesPage({ role = "admin" }: Props) {
+  const editable = role === "admin";
+
   const [rules, setRules] = useState<DetectionRule[]>(RULES);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [clock, setClock] = useState("");
+  const [toast, setToast] = useState("");
 
-  function toggleRule(id: string) {
-    setRules((prev) => prev.map((r) => r.id === id ? { ...r, enabled: !r.enabled } : r));
-  }
+  useEffect(() => {
+    const upd = () => setClock(new Date().toLocaleTimeString("en-GB"));
+    upd();
+    const t = setInterval(upd, 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-  function setSensitivity(id: string, val: number) {
-    setRules((prev) => prev.map((r) => r.id === id ? { ...r, sensitivityPct: val } : r));
-  }
+  const toggleRule = (id: string) =>
+    setRules((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r)));
+
+  const setSensitivity = (id: string, val: number) =>
+    setRules((prev) => prev.map((r) => (r.id === id ? { ...r, sensitivityPct: val } : r)));
+
+  const toggleChannel = (id: string, ch: string) =>
+    setRules((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? { ...r, channels: r.channels.includes(ch) ? r.channels.filter((c) => c !== ch) : [...r.channels, ch] }
+          : r,
+      ),
+    );
 
   const enabledCount = rules.filter((r) => r.enabled).length;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
-      <div className="flex items-start justify-between flex-wrap gap-3">
+    <div className="mx-auto max-w-7xl space-y-5 rounded-2xl bg-slate-50 p-4 text-slate-900 ring-1 ring-slate-200 sm:p-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 tracking-tight">Detection Rules</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{enabledCount} of {rules.length} rules enabled</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Detection Rules</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {editable
+              ? "Tune what the AI looks for, where, and who is told."
+              : "View only. Risk & Compliance edits rules."}{" "}
+            <span className="text-slate-400">· {enabledCount} of {rules.length} rules enabled</span>
+          </p>
         </div>
-        <button className="text-xs font-medium bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors">
-          + Add rule
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {editable && (
+            <Btn kind="pri" onClick={() => setToast("Adding new rules isn't available in this demo.")}>+ Add rule</Btn>
+          )}
+          
+        </div>
       </div>
 
-      <div className="space-y-3">
-        {rules.map((rule) => (
-          <div
-            key={rule.id}
-            className={`bg-white border rounded-xl transition-colors ${
-              rule.enabled ? "border-gray-200" : "border-gray-100 opacity-60"
-            }`}
-          >
-            <div
-              className="flex items-start gap-4 p-4 cursor-pointer"
-              onClick={() => setEditing(editing === rule.id ? null : rule.id)}
-            >
-              {/* Type icon */}
-              <span className="text-xl mt-0.5 select-none" aria-hidden>{TYPE_ICONS[rule.type] ?? "🔔"}</span>
+      {/* Rules table */}
+      <div className={`${CARD} overflow-auto`}>
+        <table className="w-full min-w-[980px] border-collapse text-sm">
+          <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500 shadow-[0_1px_0_#e2e8f0]">
+            <tr>
+              {["On", "Rule", "Sensitivity", "Zones", "Schedule", "Notify", "Escalate after"].map((h) => (
+                <th key={h} scope="col" className="whitespace-nowrap px-4 py-2.5 font-medium">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="[&>tr]:border-b [&>tr]:border-slate-100 [&>tr:last-child]:border-0 [&>tr:hover]:bg-slate-50">
+            {rules.map((rule) => {
+              const icon = TYPES[rule.type as keyof typeof TYPES]?.icon;
+              const channels = [...CHANNELS, ...rule.channels.filter((c) => !CHANNELS.includes(c))];
+              return (
+                <tr key={rule.id} className={rule.enabled ? "" : "opacity-60"}>
+                  {/* On / off */}
+                  <td className="px-4 py-3 align-middle">
+                    <button
+                      role="switch"
+                      aria-checked={rule.enabled}
+                      aria-label={`${rule.name} ${rule.enabled ? "on" : "off"}`}
+                      disabled={!editable}
+                      onClick={() => toggleRule(rule.id)}
+                      className={`relative h-[22px] w-[38px] flex-none rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} ${rule.enabled ? "bg-teal-600" : "bg-slate-300"}`}
+                    >
+                      <span className={`absolute top-[3px] h-4 w-4 rounded-full bg-white shadow transition-all ${rule.enabled ? "left-[19px]" : "left-[3px]"}`} />
+                    </button>
+                  </td>
 
-              {/* Name + meta */}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-semibold text-gray-900">{rule.name}</span>
-                  <span className="text-[11px] text-gray-500 border border-gray-200 rounded px-1.5 py-0.5">{TYPE_LABEL[rule.type]}</span>
-                </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  Zones: {rule.zones} · Schedule: {rule.schedule} · Escalation: {rule.escalationMins === 0 ? "immediate" : `${rule.escalationMins} min`}
-                </p>
-                <div className="flex flex-wrap gap-1.5 mt-1.5">
-                  {rule.channels.map((ch) => (
-                    <span key={ch} className="text-[11px] bg-gray-100 text-gray-600 rounded px-1.5 py-0.5">{ch}</span>
-                  ))}
-                </div>
-              </div>
+                  {/* Rule */}
+                  <td className="px-4 py-3 align-middle">
+                    <div className="flex items-center gap-2.5">
+                      {icon && (
+                        <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-slate-200">
+                          <Icon d={icon} className="h-4 w-4" />
+                        </span>
+                      )}
+                      <span className="font-medium text-slate-900">{rule.name}</span>
+                    </div>
+                  </td>
 
-              {/* Sensitivity + toggle */}
-              <div className="shrink-0 flex flex-col items-end gap-2">
-                {/* Toggle */}
-                <button
-                  onClick={(e) => { e.stopPropagation(); toggleRule(rule.id); }}
-                  role="switch"
-                  aria-checked={rule.enabled}
-                  className={`relative w-9 h-5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    rule.enabled ? "bg-blue-600" : "bg-gray-300"
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
-                      rule.enabled ? "translate-x-4" : "translate-x-0.5"
-                    }`}
-                  />
-                </button>
-                <span className={`text-xs font-medium ${rule.enabled ? "text-green-600" : "text-gray-400"}`}>
-                  {rule.enabled ? "On" : "Off"}
-                </span>
-              </div>
-            </div>
+                  {/* Sensitivity */}
+                  <td className="px-4 py-3 align-middle">
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="range"
+                        min={10}
+                        max={100}
+                        value={rule.sensitivityPct}
+                        disabled={!editable}
+                        onChange={(e) => setSensitivity(rule.id, Number(e.target.value))}
+                        aria-label={`Sensitivity for ${rule.name}`}
+                        className="w-32 accent-teal-600 disabled:opacity-50"
+                      />
+                      <span className="w-8 font-mono text-xs tabular-nums text-slate-700">{rule.sensitivityPct}</span>
+                    </div>
+                  </td>
 
-            {/* Expanded editor */}
-            {editing === rule.id && (
-              <div className="border-t border-gray-100 px-4 py-3 bg-gray-50 rounded-b-xl space-y-3">
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <label className="text-gray-500 font-medium">Sensitivity threshold</label>
-                    <span className="font-mono font-semibold text-gray-700">{rule.sensitivityPct}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={30}
-                    max={99}
-                    value={rule.sensitivityPct}
-                    onChange={(e) => setSensitivity(rule.id, Number(e.target.value))}
-                    className="w-full accent-blue-600"
-                  />
-                  <div className="flex justify-between text-[10px] text-gray-400 mt-0.5">
-                    <span>Fewer alerts (strict)</span>
-                    <span>More alerts (sensitive)</span>
-                  </div>
-                </div>
+                  {/* Zones */}
+                  <td className="max-w-[16rem] px-4 py-3 align-middle text-slate-500">{rule.zones}</td>
 
-                <div className="flex gap-2 justify-end">
-                  <button
-                    onClick={() => setEditing(null)}
-                    className="text-xs font-medium border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => setEditing(null)}
-                    className="text-xs font-medium bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors"
-                  >
-                    Save changes
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        ))}
+                  {/* Schedule */}
+                  <td className="whitespace-nowrap px-4 py-3 align-middle font-mono text-xs text-slate-600">{rule.schedule}</td>
+
+                  {/* Notify */}
+                  <td className="px-4 py-3 align-middle">
+                    <div className="flex max-w-[22rem] flex-wrap gap-1">
+                      {channels.map((ch) => {
+                        const on = rule.channels.includes(ch);
+                        return editable ? (
+                          <Chip key={ch} on={on} onClick={() => toggleChannel(rule.id, ch)}>{ch}</Chip>
+                        ) : (
+                          on && <Chip key={ch} on>{ch}</Chip>
+                        );
+                      })}
+                    </div>
+                  </td>
+
+                  {/* Escalate after */}
+                  <td className="whitespace-nowrap px-4 py-3 align-middle font-mono text-xs text-slate-600">
+                    {rule.escalationMins === 0 ? "Immediate" : `${rule.escalationMins} min`}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+
+      <p className="text-xs text-slate-500">
+        Higher sensitivity catches more events and raises the false alarm rate. Changes are written to the audit log.
+      </p>
+
+      {toast && (
+        <div role="status" className="fixed bottom-5 left-1/2 z-30 max-w-[90vw] -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white shadow-xl">{toast}</div>
+      )}
     </div>
   );
 }

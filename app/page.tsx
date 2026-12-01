@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { INCIDENTS, CAMERAS, SEVERITY_ORDER, type Incident } from "@/lib/data";
+import { INCIDENTS, CAMERAS, SEVERITY_ORDER, type Incident, type Camera } from "@/lib/data";
+import { useRole } from "@/lib/roles";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -14,7 +15,7 @@ type IncType =
 type Role = "operator" | "nurse" | "manager" | "admin";
 
 /** Your Incident plus the optional fields the HTML page used. All extras are optional. */
-type Inc = Omit<Incident, "status" | "severity"> & {
+export type Inc = Omit<Incident, "status" | "severity"> & {
   status: Status;
   severity: Sev;
   type?: IncType;
@@ -25,12 +26,12 @@ type Inc = Omit<Incident, "status" | "severity"> & {
   level?: number; // violence escalation stage 0-3
   timeline?: { time: string; who: string; text: string }[];
 };
-type Entry = { time: string; who: string; text: string };
+export type Entry = { time: string; who: string; text: string };
 
 /* ------------------------------------------------------------------ */
 /* Static config                                                       */
 /* ------------------------------------------------------------------ */
-const TYPES: Record<IncType, { label: string; icon: string }> = {
+export const TYPES: Record<IncType, { label: string; icon: string }> = {
   fall: { label: "Patient fall", icon: '<circle cx="15" cy="6" r="2"/><path d="M2 16h16M4 12l8-1 4 5"/>' },
   violence: { label: "Violence / aggression", icon: '<path d="M11 2L4 11h5l-1 7 7-9h-5z"/>' },
   restricted: { label: "Restricted-area access", icon: '<rect x="4" y="9" width="12" height="8" rx="1"/><path d="M7 9V6a3 3 0 016 0v3"/>' },
@@ -44,25 +45,25 @@ const TYPES: Record<IncType, { label: string; icon: string }> = {
   object: { label: "Unattended object", icon: '<rect x="3" y="7" width="14" height="9" rx="1"/><path d="M7 7V4h6v3"/>' },
 };
 
-const RESPONDERS = [
+export const RESPONDERS = [
   "Security Team A", "Security Team B", "Rapid Response Team", "ICU Charge Nurse",
   "Maternity Charge Nurse (Code Pink)", "Fire Marshal + Facilities (Code Red)", "Behavioral Health Team",
 ];
-const DEFAULT_RESPONDER: Record<IncType, string> = {
+export const DEFAULT_RESPONDER: Record<IncType, string> = {
   fall: "Rapid Response Team", violence: "Security Team A", restricted: "Security Team B",
   infant: "Maternity Charge Nurse (Code Pink)", fire: "Fire Marshal + Facilities (Code Red)",
   wandering: "Behavioral Health Team", bedexit: "ICU Charge Nurse", crowd: "Security Team B",
   object: "Security Team B", duress: "Security Team A", tamper: "Security Team B",
 };
 
-const STAGES = ["Verbal agitation", "Threatening posture", "Physical contact", "Weapon suspected"];
-const STAGE_ON = [
+export const STAGES = ["Verbal agitation", "Threatening posture", "Physical contact", "Weapon suspected"];
+export const STAGE_ON = [
   "bg-sky-500 text-white",
   "bg-amber-400 text-slate-900",
   "bg-orange-500 text-white",
   "bg-red-600 text-white",
 ];
-const CHECKLIST = ["Patient assessed at bedside", "Vitals recorded", "Physician notified", "Incident report filed"];
+export const CHECKLIST = ["Patient assessed at bedside", "Vitals recorded", "Physician notified", "Incident report filed"];
 
 const CODES = [
   { name: "Code Pink", desc: "Infant abduction", dot: "bg-pink-500" },
@@ -71,13 +72,13 @@ const CODES = [
   { name: "Lockdown", desc: "Secure doors", dot: "bg-orange-500" },
 ];
 
-const SEV: Record<Sev, { pill: string; bar: string; tile: string; glow: string }> = {
+export const SEV: Record<Sev, { pill: string; bar: string; tile: string; glow: string }> = {
   critical: { pill: "text-red-700 bg-red-50 border-red-200", bar: "bg-red-500", tile: "bg-red-50 text-red-600 ring-red-200", glow: "shadow-[0_0_0_3px_rgba(239,68,68,.12)]" },
   high: { pill: "text-orange-700 bg-orange-50 border-orange-200", bar: "bg-orange-500", tile: "bg-orange-50 text-orange-600 ring-orange-200", glow: "" },
   medium: { pill: "text-amber-800 bg-amber-50 border-amber-200", bar: "bg-amber-400", tile: "bg-amber-50 text-amber-600 ring-amber-200", glow: "" },
   low: { pill: "text-sky-700 bg-sky-50 border-sky-200", bar: "bg-sky-500", tile: "bg-sky-50 text-sky-600 ring-sky-200", glow: "" },
 };
-const STATUS: Record<Status, string> = {
+export const STATUS: Record<Status, string> = {
   New: "bg-red-600 text-white border-red-600",
   Acknowledged: "bg-amber-50 text-amber-800 border-amber-200",
   Dispatched: "bg-sky-50 text-sky-700 border-sky-200",
@@ -85,12 +86,12 @@ const STATUS: Record<Status, string> = {
   "False alarm": "bg-slate-100 text-slate-600 border-slate-200",
 };
 
-const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600";
-const CARD = "rounded-xl border border-slate-200 bg-white shadow-sm";
+export const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600";
+export const CARD = "rounded-xl border border-slate-200 bg-white shadow-sm";
 
 const isActive = (i: Inc) => i.status === "New" || i.status === "Acknowledged" || i.status === "Dispatched";
 const pad = (n: number) => String(n).padStart(2, "0");
-const age = (s: number) => {
+export const age = (s: number) => {
   s = Math.max(0, Math.floor(s));
   return s < 3600 ? `${Math.floor(s / 60)}m ${pad(s % 60)}s` : `${Math.floor(s / 3600)}h ${pad(Math.floor(s / 60) % 60)}m`;
 };
@@ -114,19 +115,19 @@ function inferType(i: Inc): IncType {
 /* ------------------------------------------------------------------ */
 /* Small UI pieces                                                     */
 /* ------------------------------------------------------------------ */
-function Icon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
+export function Icon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round"
       strokeLinejoin="round" className={className} aria-hidden dangerouslySetInnerHTML={{ __html: d }} />
   );
 }
-const SevPill = ({ s }: { s: Sev }) => (
+export const SevPill = ({ s }: { s: Sev }) => (
   <span className={`rounded-md border px-1.5 py-0.5 text-[11px] font-semibold capitalize ${SEV[s].pill}`}>{s}</span>
 );
-const StatusPill = ({ s }: { s: Status }) => (
+export const StatusPill = ({ s }: { s: Status }) => (
   <span className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${STATUS[s]}`}>{s}</span>
 );
-const Chip = ({ children, on, onClick }: { children: ReactNode; on?: boolean; onClick?: () => void }) => {
+export const Chip = ({ children, on, onClick }: { children: ReactNode; on?: boolean; onClick?: () => void }) => {
   const base = "rounded-full border px-3 py-1 text-xs transition-colors";
   const tone = on
     ? "border-teal-600 bg-teal-600 font-medium text-white"
@@ -150,10 +151,10 @@ function Tile({ label, value, sub, tone = "text-slate-900", accent }: { label: s
 const Stat = ({ v, l }: { v: ReactNode; l: string }) => (
   <div><div className="text-xl font-semibold tabular-nums text-slate-900">{v}</div><div className="text-xs text-slate-500">{l}</div></div>
 );
-const H2 = ({ children }: { children: ReactNode }) => (
+export const H2 = ({ children }: { children: ReactNode }) => (
   <h2 className="text-sm font-semibold text-slate-800">{children}</h2>
 );
-const Btn = ({ children, onClick, kind = "default", sm }: { children: ReactNode; onClick: () => void; kind?: "default" | "pri" | "danger"; sm?: boolean }) => {
+export const Btn = ({ children, onClick, kind = "default", sm }: { children: ReactNode; onClick: () => void; kind?: "default" | "pri" | "danger"; sm?: boolean }) => {
   const k = {
     default: "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
     pri: "border-teal-600 bg-teal-600 text-white hover:bg-teal-700 hover:border-teal-700",
@@ -168,7 +169,8 @@ const Btn = ({ children, onClick, kind = "default", sm }: { children: ReactNode;
 /* ------------------------------------------------------------------ */
 function Person({ x, gy, s = 1.5, pose = "stand", ang = 0, col = "#7cf5e3" }: { x: number; gy: number; s?: number; pose?: "stand" | "up" | "carry" | "walk"; ang?: number; col?: string }) {
   const sh = [[-12, -76], [12, -76]], ha = [[-17, -44], [17, -44]];
-  let el = [[-16, -60], [16, -60]], kn = [[-7, -24], [7, -24]], ft = [[-9, 0], [9, 0]];
+  let el = [[-16, -60], [16, -60]];
+  const kn = [[-7, -24], [7, -24]], ft = [[-9, 0], [9, 0]];
   if (pose === "up") { el[1] = [30, -84]; ha[1] = [40, -104]; }
   if (pose === "carry") { el = [[8, -62], [18, -62]]; ha[0] = [24, -54]; ha[1] = [26, -54]; }
   if (pose === "walk") { kn[0] = [-10, -24]; ft[0] = [-19, 0]; kn[1] = [10, -24]; ft[1] = [15, 0]; }
@@ -181,7 +183,7 @@ function Person({ x, gy, s = 1.5, pose = "stand", ang = 0, col = "#7cf5e3" }: { 
   );
 }
 
-function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: number }) {
+export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: number }) {
   const f = frame;
   const conf = inc.confidence ?? 90;
   const sevc = { critical: "#ff4d5e", high: "#ff9a3d", medium: "#f2cf48", low: "#5aa9ff" }[inc.severity];
@@ -236,10 +238,16 @@ function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: number })
     fg = <Person x={x} gy={325} s={1.5} pose="walk" />; box = [x - 30, 160, 95, 175]; label = lab(`WANDERING · ${conf}%`);
   }
   if (type === "crowd") {
-    let seed = 11; const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const rng = (s: number): [number, number] => { const n = (s * 16807) % 2147483647; return [n, (n - 1) / 2147483646]; };
     const n = pick([8, 14, 22]);
     bg = <rect x={120} y={215} width={400} height={140} fill="none" stroke="#5aa9ff" strokeDasharray="6 5" />;
-    fg = <>{Array.from({ length: n }, (_, k) => <Person key={k} x={140 + r() * 360} gy={255 + r() * 95} s={0.5 + r() * 0.15} />)}</>;
+    const people = Array.from({ length: n }, (_, k) => {
+      const [s1, px0] = rng(11 + k * 3); const px = 140 + px0 * 360;
+      const [s2, py0] = rng(s1 + 1);     const py = 255 + py0 * 95;
+      const [,    sc0] = rng(s2 + 1);     const sc = 0.5 + sc0 * 0.15;
+      return <Person key={k} x={px} gy={py} s={sc} />;
+    });
+    fg = <>{people}</>;
     box = [120, 215, 400, 140]; label = lab(`OCCUPANCY ${n} / LIMIT 15`);
   }
   if (type === "duress") {
@@ -285,12 +293,16 @@ function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: number })
 /* Main component                                                      */
 /* ------------------------------------------------------------------ */
 type Props = {
+  /** Optional override. If omitted, the role comes from the "View as" dropdown (RoleProvider). */
   role?: Role;
   onViewMap?: (inc: Incident) => void;
   onGenerateReport?: (inc: Incident) => void;
 };
 
-export default function CommandCenter({ role = "operator", onViewMap, onGenerateReport }: Props) {
+export default function CommandCenter({ role: roleProp, onViewMap, onGenerateReport }: Props) {
+  const { role: ctxRole } = useRole();
+  const role: Role = roleProp ?? ctxRole;
+
   const nurse = role === "nurse";
   const canCodes = role === "operator" || role === "manager";
   const sevOrder = SEVERITY_ORDER as unknown as Record<string, number>;
@@ -302,6 +314,15 @@ export default function CommandCenter({ role = "operator", onViewMap, onGenerate
   const [feed, setFeed] = useState<"active" | "all">("active");
   const [typeF, setTypeF] = useState<"" | "fall" | "violence">("");
   const [frame, setFrame] = useState(1);
+  const [prevNurse, setPrevNurse] = useState(nurse);
+  // Derive resets synchronously during render when role changes — no effect needed.
+  let resolvedFrame = frame;
+  let resolvedTypeF = typeF;
+  if (prevNurse !== nurse) {
+    setPrevNurse(nurse);
+    resolvedFrame = 1;
+    resolvedTypeF = "";
+  }
   const [modal, setModal] = useState<{ name: string; desc: string } | null>(null);
   const [toast, setToast] = useState("");
   const [clock, setClock] = useState("");
@@ -327,17 +348,29 @@ export default function CommandCenter({ role = "operator", onViewMap, onGenerate
 
   const L = useMemo(() => items.filter(visible), [items, nurse]); // eslint-disable-line react-hooks/exhaustive-deps
   const A = L.filter(isActive);
-  const cams = CAMERAS.filter((c) => !nurse || (c as any).floor === 2);
+  const cams = CAMERAS.filter((c: Camera) => !nurse || c.floor === 2);
   const onlineCams = cams.filter((c) => c.status === "online").length;
   const typeOf = (i: Inc) => inferType(i);
-  const feedList = L.filter((i) => (feed === "all" || isActive(i)) && (!typeF || typeOf(i) === typeF)).sort(byPri);
+  const feedList = L.filter((i) => (feed === "all" || isActive(i)) && (!resolvedTypeF || typeOf(i) === resolvedTypeF)).sort(byPri);
   const away = nurse ? A.filter((i) => i.floor !== 2) : [];
 
   const [sel, setSel] = useState<string | null>(() => {
     const first = [...items].filter(isActive).sort(byPri)[0] ?? items[0];
     return first?.id ?? null;
   });
-  const cur = items.find((i) => i.id === sel) ?? null;
+
+  // If the current selection is not visible for this role, derive a valid one.
+  const validSel = useMemo(() => {
+    if (!sel) return sel;
+    const current = items.find((i) => i.id === sel);
+    if (current && visible(current)) return sel;
+    const vis = items.filter(visible);
+    return (vis.filter(isActive).sort(byPri)[0] ?? vis[0])?.id ?? null;
+  }, [sel, nurse, items]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cur = items.find((i) => i.id === validSel) ?? null;
+
+  // When the role changes reset the filter chips. The selection is handled above via useMemo.
 
   const bedExits = L.filter((i) => typeOf(i) === "bedexit").length;
   const violenceEarly = L.filter((i) => typeOf(i) === "violence" && (i.level ?? (i.severity === "critical" ? 2 : i.severity === "high" ? 1 : 0)) <= 1).length;
@@ -373,7 +406,8 @@ export default function CommandCenter({ role = "operator", onViewMap, onGenerate
 
   /* ---------------- detail pane ----------------
      Rendered as a plain function (not a nested component) so the
-     responder dropdown and scroll position survive the 1 s clock tick. */
+     responder dropdown and scroll position survive the 1 s clock tick.
+     Header and action bar are fixed; only the body scrolls. */
   const renderDetail = (i: Inc) => {
     const type = typeOf(i);
     const open = isActive(i);
@@ -391,96 +425,98 @@ export default function CommandCenter({ role = "operator", onViewMap, onGenerate
     const chk = checks[i.id] ?? [false, false, false, false];
 
     return (
-      <div className={`${CARD} overflow-hidden`}>
-        {/* Title bar */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className={`grid h-10 w-10 flex-none place-items-center rounded-lg ring-1 ${SEV[i.severity].tile}`}>
+      <div className={`${CARD} flex h-full min-h-0 flex-col overflow-hidden`}>
+        {/* Header (fixed) */}
+        <div className="flex flex-none flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className={`grid h-10 w-10 flex-none place-items-center rounded-xl ring-1 ${SEV[i.severity].tile}`}>
               <Icon d={TYPES[type].icon} className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold tracking-tight text-slate-900">{i.title}</h2>
-              <p className="mt-0.5 text-sm text-slate-500">
-                {TYPES[type].label} in {i.zone}, {i.floorName} · camera <span className="font-mono text-xs text-slate-600">{i.camera}</span> · <span className="font-mono text-xs text-slate-600">{i.id}</span>
+              <h2 className="truncate text-base font-semibold tracking-tight text-slate-900" title={i.title}>{i.title}</h2>
+              <p className="mt-0.5 truncate text-xs text-slate-500">
+                {TYPES[type].label} · {i.zone}, {i.floorName} · cam <span className="font-mono">{i.camera}</span> · <span className="font-mono">{i.id}</span>
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SevPill s={i.severity} /><StatusPill s={i.status} />
-            <span className="text-sm font-medium tabular-nums text-slate-700">{open ? `${age(i.minsAgo * 60 + tick)} open` : i.time}</span>
           </div>
         </div>
 
-        <div className="space-y-4 p-5">
-          {/* Clip */}
+        {/* Body (scrolls) */}
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
           <div>
-            <div className="overflow-hidden rounded-lg border border-slate-200 bg-black">
-              <Scene inc={i} type={type} frame={frame} />
+            <div className="overflow-hidden rounded-xl bg-black ring-1 ring-slate-200">
+              <Scene inc={i} type={type} frame={resolvedFrame} />
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-xs font-medium text-slate-500">Incident clip</span>
-              {["−5 s", "Event", "+10 s"].map((l, n) => <Chip key={l} on={frame === n} onClick={() => setFrame(n)}>{l}</Chip>)}
+              {["−5 s", "Event", "+10 s"].map((l, n) => <Chip key={l} on={resolvedFrame === n} onClick={() => setFrame(n)}>{l}</Chip>)}
               <Btn sm onClick={play}>Play clip</Btn>
               <span className="flex-1" />
+              <span className="text-xs tabular-nums text-slate-500">{open ? `${age(i.minsAgo * 60 + tick)} open` : `Closed · ${i.time}`}</span>
               <Btn sm onClick={() => setToast(`Evidence package ${i.id} ready: 15 s clip, 3 key frames, timeline and access log.`)}>Export evidence</Btn>
             </div>
           </div>
 
-          {/* Assessment + timeline */}
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
+          <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+            <section>
               <H2>AI assessment</H2>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{reason}</p>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={`Confidence ${conf} percent`}>
-                <div className="h-full rounded-full bg-teal-600" style={{ width: `${conf}%` }} />
+              <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{reason}</p>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`Confidence ${conf} percent`}>
+                  <div className="h-full rounded-full bg-teal-500" style={{ width: `${conf}%` }} />
+                </div>
+                <span className="text-sm font-semibold tabular-nums text-slate-800">{conf}%</span>
               </div>
-              <p className="mt-1.5 text-xs text-slate-500">Confidence {conf}% · anonymous analysis, no facial recognition</p>
+              <p className="mt-1 text-xs text-slate-400">Anonymous analysis, no facial recognition</p>
               <div className="mt-3 flex flex-wrap gap-1.5">{signals.map((s) => <Chip key={s}>{s}</Chip>)}</div>
               <p className="mt-3 text-xs text-slate-500"><span className="font-medium text-slate-600">Notified:</span> {notified.join(" · ")}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200 p-4">
+            </section>
+            <section>
               <H2>Timeline</H2>
-              <ul className="ml-1.5 mt-3 border-l-2 border-slate-200">
+              <ul className="ml-1.5 mt-3 border-l border-slate-200">
                 {timeline.map((e, k) => (
-                  <li key={k} className="relative pb-3 pl-4 text-sm text-slate-700 last:pb-0">
-                    <span className="absolute -left-[6px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-teal-600 bg-white" />
-                    <span className="font-mono text-xs text-slate-500">{e.time}</span> · <span className="font-medium text-slate-800">{e.who}</span><br />{e.text}
+                  <li key={k} className="relative pb-3.5 pl-4 text-sm text-slate-600 last:pb-0">
+                    <span className="absolute -left-[4.5px] top-[7px] h-2 w-2 rounded-full bg-teal-500 ring-4 ring-white" />
+                    <span className="font-mono text-xs text-slate-400">{e.time}</span> · <span className="font-medium text-slate-800">{e.who}</span><br />{e.text}
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           </div>
 
           {type === "violence" && (
-            <div className="rounded-lg border border-slate-200 p-4">
+            <section>
               <H2>Escalation stage</H2>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {STAGES.map((s, n) => (
-                  <span key={s} className={`rounded-md border px-2.5 py-1 text-xs ${n <= level ? `${STAGE_ON[level]} border-transparent font-semibold` : "border-slate-200 bg-white text-slate-500"}`}>{n + 1}. {s}</span>
+                  <span key={s} className={`rounded-full px-3 py-1 text-xs ${n <= level ? `${STAGE_ON[level]} font-semibold` : "bg-slate-100 text-slate-500"}`}>{n + 1}. {s}</span>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-slate-500">Earlier stages give staff time to step in before anyone is hurt.</p>
-            </div>
+              <p className="mt-2 text-xs text-slate-400">Earlier stages give staff time to step in before anyone is hurt.</p>
+            </section>
           )}
           {type === "fall" && (
-            <div className="rounded-lg border border-slate-200 p-4">
+            <section>
               <H2>Post-fall checklist</H2>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {CHECKLIST.map((c, n) => (
                   <Chip key={c} on={chk[n]} onClick={() => setChecks((p) => { const a = [...(p[i.id] ?? [false, false, false, false])]; a[n] = !a[n]; return { ...p, [i.id]: a }; })}>{c}</Chip>
                 ))}
               </div>
-            </div>
+            </section>
           )}
         </div>
 
-        {/* Action bar */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+        {/* Action bar (fixed) */}
+        <div className="flex flex-none flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
           {open ? (
             <>
               {i.status === "New" && <Btn kind="pri" onClick={() => act("ack", i)}>Acknowledge</Btn>}
               <select value={respOf(i)} onChange={(e) => setResp((p) => ({ ...p, [i.id]: e.target.value }))} aria-label="Responder"
-                className={`rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 shadow-sm ${FOCUS}`}>
+                className={`max-w-[12rem] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 shadow-sm ${FOCUS}`}>
                 {RESPONDERS.map((r) => <option key={r}>{r}</option>)}
               </select>
               <Btn kind="pri" onClick={() => act("dispatch", i)}>Dispatch</Btn>
@@ -514,14 +550,14 @@ export default function CommandCenter({ role = "operator", onViewMap, onGenerate
               : "Live incident feed for St. Meridian Medical Center. Video is stored only for incidents."}
           </p>
         </div>
-        <div className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 shadow-sm">
+        {/* <div className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 shadow-sm">
           <span className="relative flex h-2.5 w-2.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
           </span>
           <span className="text-xs font-medium text-slate-600">Live</span>
           <span className="font-mono text-sm tabular-nums text-slate-900" suppressHydrationWarning>{clock}</span>
-        </div>
+        </div> */}
       </div>
 
       {away.length > 0 && (
@@ -559,13 +595,13 @@ export default function CommandCenter({ role = "operator", onViewMap, onGenerate
         </div>
       </div>
 
-      {/* By floor */}
+      {/* By floor: one card, four columns */}
       {!nurse && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className={`${CARD} grid grid-cols-2 divide-x divide-slate-100 overflow-hidden sm:grid-cols-4`}>
           {floors.map((f) => {
             const open = A.filter((i) => i.floor === f.n).length, total = L.filter((i) => i.floor === f.n).length;
             return (
-              <div key={f.n} className={`${CARD} px-3.5 py-2.5`}>
+              <div key={f.n} className="px-4 py-3">
                 <div className="flex justify-between text-xs"><span className="font-medium text-slate-700">{f.name}</span><span className="tabular-nums text-slate-500">{open} open / {total}</span></div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${open ? "bg-teal-500" : "bg-slate-300"}`} style={{ width: `${total ? (open / total) * 100 : 0}%` }} /></div>
               </div>
@@ -588,10 +624,11 @@ export default function CommandCenter({ role = "operator", onViewMap, onGenerate
         </div>
       )}
 
-      {/* Feed + detail */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,390px)_minmax(0,1fr)]">
-        <div>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* Feed + detail: both cards share one fixed height on desktop */}
+      <div className="grid gap-4 lg:h-[calc(100vh-3rem)] lg:min-h-[640px] lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+        {/* Feed card */}
+        <div className={`${CARD} flex max-h-[560px] min-h-0 flex-col overflow-hidden lg:h-full lg:max-h-none`}>
+          <div className="flex flex-none flex-wrap items-center gap-2 border-b border-slate-100 p-3">
             <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm" role="group" aria-label="Feed filter">
               {([["active", "Open"], ["all", "All today"]] as const).map(([v, l]) => (
                 <button key={v} onClick={() => setFeed(v)} aria-pressed={feed === v}
@@ -599,39 +636,41 @@ export default function CommandCenter({ role = "operator", onViewMap, onGenerate
               ))}
             </div>
             {([["", "All types"], ["fall", "Falls"], ["violence", "Violence"]] as const).map(([v, l]) => (
-              <Chip key={l} on={typeF === v} onClick={() => setTypeF(v)}>{l}</Chip>
+              <Chip key={l} on={resolvedTypeF === v} onClick={() => setTypeF(v)}>{l}</Chip>
             ))}
           </div>
-          <div className="flex max-h-[calc(100vh-250px)] min-h-[200px] flex-col gap-2.5 overflow-y-auto overflow-x-hidden p-1 pr-2">
-            {feedList.length === 0 && <div className={`${CARD} p-10 text-center text-sm text-slate-500`}>No incidents match these filters.</div>}
+
+          <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+            {feedList.length === 0 && <li className="p-10 text-center text-sm text-slate-500">No incidents match these filters.</li>}
             {feedList.map((i) => {
               const t = typeOf(i), on = sel === i.id, open = isActive(i);
               return (
-                <button key={i.id} onClick={() => pick(i.id)} aria-pressed={on}
-                  className={`grid w-full flex-none shrink-0 grid-cols-[4px_minmax(0,1fr)] gap-3 overflow-hidden rounded-xl border bg-white py-3 pr-3.5 text-left shadow-sm transition-colors ${FOCUS} ${on ? "border-teal-600 bg-teal-50/50 ring-1 ring-teal-600" : "border-slate-200 hover:border-slate-300"} ${open && i.severity === "critical" && !on ? SEV.critical.glow : ""} ${open ? "" : "opacity-75"}`}>
-                  <span className={`rounded-r ${SEV[i.severity].bar}`} />
-                  <span className="flex min-w-0 items-start gap-2.5">
-                    <span className={`grid h-8 w-8 flex-none place-items-center rounded-lg ring-1 ${SEV[i.severity].tile}`}>
+                <li key={i.id}>
+                  <button onClick={() => pick(i.id)} aria-pressed={on}
+                    className={`relative flex w-full items-start gap-3 px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-500 ${on ? "bg-teal-50/70" : "hover:bg-slate-50"} ${open ? "" : "opacity-70"}`}>
+                    <span className={`absolute inset-y-2 left-0 w-1 rounded-r ${on || open ? SEV[i.severity].bar : "bg-slate-200"}`} />
+                    <span className={`grid h-9 w-9 flex-none place-items-center rounded-xl ring-1 ${SEV[i.severity].tile}`}>
                       <Icon d={TYPES[t].icon} className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-2">
                         <span className="text-sm font-semibold leading-snug text-slate-900">{i.title}</span>
-                        <span className="flex-none whitespace-nowrap pt-0.5 text-xs tabular-nums text-slate-500">{open ? age(i.minsAgo * 60 + tick) : i.time}</span>
+                        <span className="flex-none whitespace-nowrap pt-0.5 text-[11px] tabular-nums text-slate-400">{open ? age(i.minsAgo * 60 + tick) : i.time}</span>
                       </span>
                       <span className="mt-0.5 block break-words text-xs leading-snug text-slate-500">{i.zone} · {i.floorName} · <span className="font-mono">{i.id}</span></span>
                       <span className="mt-2 flex flex-wrap gap-1.5"><SevPill s={i.severity} /><StatusPill s={i.status} /></span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
 
-        <div className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-32px)] lg:overflow-y-auto lg:p-1">
+        {/* Detail card */}
+        <div className="min-h-0 lg:h-full">
           {cur ? renderDetail(cur) : (
-            <div className={`${CARD} p-10 text-center text-sm text-slate-500`}>
+            <div className={`${CARD} grid h-full min-h-[240px] place-items-center p-10 text-center text-sm text-slate-500`}>
               Select an incident to see the AI assessment, evidence and response actions.
             </div>
           )}

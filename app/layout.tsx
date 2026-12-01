@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Sidebar from "@/components/Sidebar";
+import { RoleProvider } from "@/lib/roles";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full`}>
+      <RoleProvider>
       <body className="h-full bg-gray-50 text-gray-900 antialiased">
         {/* Fixed full-viewport shell */}
         <div className="h-screen flex flex-col overflow-hidden">
@@ -36,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </div>
       </body>
+      </RoleProvider>
     </html>
   );
 }
