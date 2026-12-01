@@ -207,7 +207,7 @@ export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: nu
     restricted: "/images/CCTV Alert at the Ambulance Bay-2.png",
     object:     "/images/Cafeteria CCTV Shoving Alert.png",
   };
-  const photo = PHOTOS[type];
+  const photo = (inc.id === "INC-2040" ? "/images/ER Waiting Room Altercation.png" : null) ?? PHOTOS[type];
 
   if (type === "fall")       { box = pick([[285, 140, 80, 185], [255, 200, 150, 125], [262, 282, 190, 48]]); label = lab(`FALL · ${conf}%`); }
   if (type === "bedexit")    { box = pick([[60, 225, 190, 64], [205, 170, 90, 125], [225, 140, 90, 185]]); label = lab(`BED EXIT · ${conf}%`); }
