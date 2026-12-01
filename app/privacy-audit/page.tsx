@@ -87,16 +87,19 @@ export default function PrivacyAuditPage() {
 
   const [privacy, setPrivacy] = useState(true);
   const [entries, setEntries] = useState<AuditEntry[]>(SEED);
-  const [base] = useState<number>(() => Date.now());
+  const [base, setBase] = useState(0);
   const [toast, setToast] = useState("");
 
+  useEffect(() => {
+    setBase(Date.now());
+  }, []);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 2600);
     return () => clearTimeout(t);
   }, [toast]);
 
-  const tsOf = (e: AuditEntry): number => e.ts ?? base - (e.ago ?? 0) * 60000;
+  const tsOf = (e: AuditEntry): number => e.ts ?? (base > 0 ? base - (e.ago ?? 0) * 60000 : 0);
 
   const log = (act: string, obj: string) =>
     setEntries((p) => [...p, { ts: Date.now(), user: WHO[ROLE].user, role: WHO[ROLE].role, act, obj }]);
@@ -113,7 +116,7 @@ export default function PrivacyAuditPage() {
 
   const exportCsv = () => {
     const header = ["Time", "User", "Role", "Action", "Object"];
-    const lines = rows.map(({ e, ts }) => [new Date(ts).toISOString(), e.user, e.role, e.act, e.obj].map(csvCell).join(","));
+    const lines = rows.map(({ e, ts }) => [ts > 0 ? new Date(ts).toISOString() : "", e.user, e.role, e.act, e.obj].map(csvCell).join(","));
     const blob = new Blob([[header.map(csvCell).join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -213,7 +216,7 @@ export default function PrivacyAuditPage() {
             <tbody className="[&>tr]:border-b [&>tr]:border-slate-100 [&>tr:last-child]:border-0 [&>tr:hover]:bg-slate-50">
               {rows.map(({ e, ts }, k) => (
                 <tr key={k}>
-                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-600">{fmt(ts)}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-600" suppressHydrationWarning>{ts > 0 ? fmt(ts) : "--:--:--"}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-slate-800">{e.user}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-slate-500">{e.role}</td>
                   <td className="px-4 py-2.5 text-slate-700">{e.act}</td>
