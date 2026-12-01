@@ -286,10 +286,10 @@ export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: nu
       </g>
       {fg}
       {photo && <rect width={640} height={360} fill="#000" opacity={0.35} />}
-      <rect width={640} height={360} fill="url(#scan)" opacity={0.5} />
-      <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill="none" stroke={col} strokeWidth={2} />
-      <rect x={box[0]} y={box[1] - 20} width={Math.min(label.length * 7.4 + 12, 300)} height={19} fill={col} />
-      <text x={box[0] + 6} y={box[1] - 6} fontSize={11} fontWeight={500} fill="#06121c" style={mono}>{label}</text>
+      {!photo && <rect width={640} height={360} fill="url(#scan)" opacity={0.5} />}
+      {!photo && <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill="none" stroke={col} strokeWidth={2} />}
+      {!photo && <rect x={box[0]} y={box[1] - 20} width={Math.min(label.length * 7.4 + 12, 300)} height={19} fill={col} />}
+      {!photo && <text x={box[0] + 6} y={box[1] - 6} fontSize={11} fontWeight={500} fill="#06121c" style={mono}>{label}</text>}
       <text x={12} y={22} fontSize={12} fill="#d8e4f5" style={mono}>CAM {inc.camera} · {inc.zone.toUpperCase()}</text>
       <text x={12} y={347} fontSize={12} fill="#d8e4f5" style={mono}>{inc.time} ({["-5 s", "EVENT", "+10 s"][f]})</text>
       <circle cx={612} cy={18} r={5} fill="#ff4d5e" />
