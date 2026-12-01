@@ -212,19 +212,30 @@ export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: nu
   let box = [0, 0, 0, 0], label = "";
   const mono = { fontFamily: "ui-monospace, Menlo, monospace" };
 
+  // Photo backgrounds for types that have a matching image.
+  // The image fills the full 640×360 frame; the generated scene layers on top.
+  const PHOTOS: Partial<Record<IncType, string>> = {
+    fall:     "/images/ICU Fall Detection Surveillance View.png",
+    bedexit:  "/images/ICU Fall Detection Surveillance View.png",
+    violence: "/images/ICU Surveillance_ Staff Intervene in Altercation.png",
+    tamper:   "/images/ICU Camera Blocked Alert.png",
+    fire:     "/images/CCTV Smoke Detection in ICU Ward.png",
+    infant:   "/images/CCTV Hospital Exit with Infant Escort.png",
+  };
+  const photo = PHOTOS[type];
+
   if (type === "fall" || type === "bedexit") {
-    bg = (<><rect x={60} y={238} width={190} height={46} rx={4} fill="#25374f" /><rect x={60} y={238} width={44} height={26} rx={4} fill="#32486a" /><path d="M330 90V300" stroke="#3a4f6e" strokeWidth={3} /><circle cx={330} cy={90} r={6} fill="#3a4f6e" /></>);
+    if (!photo) bg = (<><rect x={60} y={238} width={190} height={46} rx={4} fill="#25374f" /><rect x={60} y={238} width={44} height={26} rx={4} fill="#32486a" /><path d="M330 90V300" stroke="#3a4f6e" strokeWidth={3} /><circle cx={330} cy={90} r={6} fill="#3a4f6e" /></>);
     if (type === "fall") {
-      fg = <Person x={f === 2 ? 275 : 330} gy={320} s={1.7} ang={pick([0, 42, 90])} />;
+      if (!photo) fg = <Person x={f === 2 ? 275 : 330} gy={320} s={1.7} ang={pick([0, 42, 90])} />;
       box = pick([[285, 140, 80, 185], [255, 200, 150, 125], [262, 282, 190, 48]]); label = lab(`FALL · ${conf}%`);
     } else {
-      fg = f === 0 ? <Person x={70} gy={262} s={1.3} ang={90} /> : f === 1 ? <Person x={255} gy={288} s={1.5} ang={28} /> : <Person x={270} gy={320} s={1.7} />;
+      if (!photo) fg = f === 0 ? <Person x={70} gy={262} s={1.3} ang={90} /> : f === 1 ? <Person x={255} gy={288} s={1.5} ang={28} /> : <Person x={270} gy={320} s={1.7} />;
       box = pick([[60, 225, 190, 64], [205, 170, 90, 125], [225, 140, 90, 185]]); label = lab(`BED EXIT · ${conf}%`);
     }
   }
   if (type === "violence") {
-    bg = (<><rect x={40} y={250} width={150} height={14} fill="#25374f" /><rect x={460} y={250} width={150} height={14} fill="#25374f" /></>);
-    fg = (<><Person x={260} gy={322} s={1.6} pose={f === 0 ? "stand" : "up"} /><Person x={f === 2 ? 385 : 350} gy={322} s={1.6} ang={pick([0, 12, 72])} /></>);
+    if (!photo) { bg = (<><rect x={40} y={250} width={150} height={14} fill="#25374f" /><rect x={460} y={250} width={150} height={14} fill="#25374f" /></>); fg = (<><Person x={260} gy={322} s={1.6} pose={f === 0 ? "stand" : "up"} /><Person x={f === 2 ? 385 : 350} gy={322} s={1.6} ang={pick([0, 12, 72])} /></>); }
     box = pick([[225, 150, 170, 180], [215, 150, 210, 180], [215, 150, 250, 185]]); label = lab(`AGGRESSION · ${conf}%`);
   }
   if (type === "restricted") {
@@ -234,19 +245,12 @@ export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: nu
     box = [x2 - 30, 160, x1 - x2 + 90, 175]; label = lab(`2 ENTRIES / 1 ACCESS · ${conf}%`);
   }
   if (type === "infant") {
-    bg = (<><rect x={500} y={95} width={100} height={210} fill="#0b1018" stroke="#3a4f6e" strokeWidth={3} /><rect x={520} y={70} width={60} height={18} fill="#0d5a3a" /><text x={550} y={83} fill="#7dffb8" fontSize={12} textAnchor="middle" style={mono}>EXIT</text><path d="M440 215V360" stroke="#ff4d5e" strokeWidth={2} strokeDasharray="6 5" /><text x={440} y={205} fill="#ff9a9a" fontSize={10} textAnchor="middle" style={mono}>EXIT PERIMETER</text></>);
-    const x = pick([110, 290, 415]);
-    fg = (<><Person x={x} gy={325} s={1.55} pose="carry" /><ellipse cx={x + 50} cy={243} rx={15} ry={10} fill="#e9dcff" opacity={0.9} transform={`rotate(-18 ${x + 50} 243)`} /></>);
-    box = [x - 30, 150, 115, 185]; label = lab(`INFANT NEAR EXIT · ${conf}%`);
+    if (!photo) { bg = (<><rect x={500} y={95} width={100} height={210} fill="#0b1018" stroke="#3a4f6e" strokeWidth={3} /><rect x={520} y={70} width={60} height={18} fill="#0d5a3a" /><text x={550} y={83} fill="#7dffb8" fontSize={12} textAnchor="middle" style={mono}>EXIT</text><path d="M440 215V360" stroke="#ff4d5e" strokeWidth={2} strokeDasharray="6 5" /><text x={440} y={205} fill="#ff9a9a" fontSize={10} textAnchor="middle" style={mono}>EXIT PERIMETER</text></>); const x = pick([110, 290, 415]); fg = (<><Person x={x} gy={325} s={1.55} pose="carry" /><ellipse cx={x + 50} cy={243} rx={15} ry={10} fill="#e9dcff" opacity={0.9} transform={`rotate(-18 ${x + 50} 243)`} /></>); }
+    box = [pick([80, 260, 385]), 150, 115, 185]; label = lab(`INFANT NEAR EXIT · ${conf}%`);
   }
   if (type === "fire") {
     const g = pick([0.5, 1, 1.7]), sm = pick([0.18, 0.32, 0.5]);
-    bg = (<><rect x={300} y={250} width={280} height={22} fill="#2a3b55" /><rect x={300} y={272} width={280} height={88} fill="#1b2a40" /></>);
-    fg = (<>
-      <ellipse cx={430} cy={200 - f * 40} rx={50 + f * 40} ry={34 + f * 28} fill="#8896a8" opacity={sm} />
-      <ellipse cx={450} cy={150 - f * 30} rx={40 + f * 38} ry={26 + f * 22} fill="#8896a8" opacity={sm * 0.8} />
-      <g transform={`translate(430,250) scale(${g})`}><path d="M0 0C-26-4-30-34-12-52-12-36 0-34 2-62 16-40 34-24 24-6 20 0 10 2 0 0z" fill="#ff7a1a" /><path d="M0 0C-12-3-14-20-4-32-2-22 4-20 6-34 14-22 20-12 12-2 8 1 4 2 0 0z" fill="#ffd34a" /></g>
-      <Person x={120} gy={325} s={1.5} pose="walk" /></>);
+    if (!photo) { bg = (<><rect x={300} y={250} width={280} height={22} fill="#2a3b55" /><rect x={300} y={272} width={280} height={88} fill="#1b2a40" /></>); fg = (<><ellipse cx={430} cy={200 - f * 40} rx={50 + f * 40} ry={34 + f * 28} fill="#8896a8" opacity={sm} /><ellipse cx={450} cy={150 - f * 30} rx={40 + f * 38} ry={26 + f * 22} fill="#8896a8" opacity={sm * 0.8} /><g transform={`translate(430,250) scale(${g})`}><path d="M0 0C-26-4-30-34-12-52-12-36 0-34 2-62 16-40 34-24 24-6 20 0 10 2 0 0z" fill="#ff7a1a" /><path d="M0 0C-12-3-14-20-4-32-2-22 4-20 6-34 14-22 20-12 12-2 8 1 4 2 0 0z" fill="#ffd34a" /></g><Person x={120} gy={325} s={1.5} pose="walk" /></>); }
     box = [395 - 14 * g, 250 - 80 * g, 70 + 28 * g, 90 * g]; label = lab(`FLAME · ${conf}%`);
   }
   if (type === "wandering") {
@@ -273,7 +277,7 @@ export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: nu
     box = [250, 150, 230, 180]; label = lab(`DURESS SIGNAL · ${conf}%`);
   }
   if (type === "tamper") {
-    fg = (<><rect width={640} height={360} fill="#05080d" opacity={pick([0.2, 0.7, 0.95])} />{f < 2 && <Person x={300} gy={325} s={1.5} pose="walk" />}</>);
+    if (!photo) fg = (<><rect width={640} height={360} fill="#05080d" opacity={pick([0.2, 0.7, 0.95])} />{f < 2 && <Person x={300} gy={325} s={1.5} pose="walk" />}</>);
     box = [20, 50, 600, 290]; label = lab(`VIEW BLOCKED · ${pick([8, 65, 92])}%`);
   }
   if (type === "object") {
@@ -286,14 +290,22 @@ export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: nu
     <svg viewBox="0 0 640 360" className="block h-auto w-full" role="img" aria-label={`Incident frame, ${TYPES[type].label}, ${["5 seconds before", "event", "10 seconds after"][f]}`}>
       <defs><pattern id="scan" width={4} height={4} patternUnits="userSpaceOnUse"><rect width={4} height={1} fill="#000" /></pattern></defs>
       <g>
-        <rect width={640} height={360} fill={dark ? "#0a1019" : "#111b29"} />
-        <rect width={640} height={210} fill={dark ? "#101926" : "#17243a"} />
-        <rect y={210} width={640} height={150} fill={dark ? "#0b121c" : "#0f1823"} />
-        <path d="M0 210H640" stroke="#2a3a50" />
-        <path d="M80 210L-60 360M200 210L140 360M320 210V360M440 210L500 360M560 210L700 360" stroke="#1b2a3e" />
-        {bg}
+        {photo ? (
+          <image href={photo} x={0} y={0} width={640} height={360} preserveAspectRatio="xMidYMid slice" />
+        ) : (
+          <>
+            <rect width={640} height={360} fill={dark ? "#0a1019" : "#111b29"} />
+            <rect width={640} height={210} fill={dark ? "#101926" : "#17243a"} />
+            <rect y={210} width={640} height={150} fill={dark ? "#0b121c" : "#0f1823"} />
+            <path d="M0 210H640" stroke="#2a3a50" />
+            <path d="M80 210L-60 360M200 210L140 360M320 210V360M440 210L500 360M560 210L700 360" stroke="#1b2a3e" />
+            {bg}
+          </>
+        )}
       </g>
       {fg}
+      {/* Darken photo backgrounds slightly so the HUD overlay stays legible */}
+      {photo && <rect width={640} height={360} fill="#000" opacity={0.35} />}
       <rect width={640} height={360} fill="url(#scan)" opacity={0.5} />
       <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill="none" stroke={col} strokeWidth={2} />
       <rect x={box[0]} y={box[1] - 20} width={Math.min(label.length * 7.4 + 12, 300)} height={19} fill={col} />
