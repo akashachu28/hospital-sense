@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HospitalSense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: dark control-room shell, left role-aware nav, master-detail work area. Single committed dark theme. */
+:root{--bg:#0a1120;--panel:#101a2e;--panel2:#15213a;--line:#213050;--text:#e7eef9;--muted:#8d9db9;--accent:#2dd4bf;--accent-ink:#04201c;
+--crit:#ff4d5e;--high:#ff9a3d;--med:#f2cf48;--low:#5aa9ff;--ok:#34d399;
+--sans:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#app{height:100%;display:grid;grid-template-rows:56px 1fr;grid-template-columns:208px 1fr}
+.top{grid-column:1/3;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.mialo{font-weight:600;font-size:18px;letter-spacing:-.02em}.mialo b{color:var(--accent);font-weight:600}
+.prod{color:var(--muted);font-size:13px;border-left:1px solid var(--line);padding-left:10px}
+.site{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spacer{flex:1}
+.viewas{color:var(--muted);font-size:12px;white-space:nowrap}
+.demo{font:500 11px var(--mono);color:var(--med);border:1px solid #5b4f1c;border-radius:4px;padding:2px 6px;white-space:nowrap}
+.clock{font:500 14px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sel{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600}
+.nav{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;overflow:auto;background:#0c1527}
+.nav button{all:unset;cursor:pointer;display:flex;gap:8px;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:6px;color:var(--muted)}
+.nav button:hover{background:var(--panel)}
+.nav button[aria-current="page"]{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.nav button:focus-visible{outline:2px solid var(--accent)}
+.nav .cnt{font:500 11px var(--mono);background:var(--crit);color:#fff;border-radius:9px;padding:1px 7px}
+.nav .who{margin-top:auto;padding:12px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+.main{overflow:auto;padding:16px;min-width:0}
+h1{font-size:18px;margin:0 0 2px;font-weight:600;letter-spacing:-.01em}
+h2{font-size:13px;margin:0;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.sub{color:var(--muted);margin:0 0 14px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.panel.empty{color:var(--muted);text-align:center;padding:40px 16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin-bottom:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile .v{font:500 26px var(--mono);font-variant-numeric:tabular-nums;line-height:1.15}
+.tile .l{color:var(--muted);font-size:12px}.tile .d{font-size:12px;margin-top:2px;color:var(--muted)}
+.tile.crit .v{color:var(--crit)}
+.codes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.btn{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 12px;font-weight:500}
+.btn:hover{border-color:#34507f}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{border-color:#7a2a35;color:#ff8a96}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.code{border-left-width:4px}
+.code.pink{border-left-color:#f472b6}.code.red{border-left-color:var(--crit)}.code.silver{border-left-color:#cbd5e1}.code.lock{border-left-color:var(--high)}
+.md{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:12px;align-items:start}
+.md>.list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 250px);overflow:auto;padding-right:2px}
+.md>.pane{position:sticky;top:0;max-height:calc(100vh - 130px);overflow:auto}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:5px 12px;color:var(--muted);font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--panel2);color:var(--text)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.card{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:4px 1fr;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px 10px 0;overflow:hidden}
+.card:hover{border-color:#34507f}
+.card[aria-selected="true"]{border-color:var(--accent);background:var(--panel2)}
+.card:focus-visible{outline:2px solid var(--accent)}
+.card .bar{border-radius:0 3px 3px 0}
+.card .t{display:flex;gap:8px;align-items:center;font-weight:500}
+.card .m{color:var(--muted);font-size:12px;margin-top:2px;display:flex;gap:10px;flex-wrap:wrap}
+.ic{width:18px;height:18px;flex:none}
+.pill{display:inline-block;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;border-radius:4px;padding:2px 6px;border:1px solid}
+.sev-critical{color:var(--crit);border-color:#7a2a35;background:#2a1118}
+.sev-high{color:var(--high);border-color:#7a4a1c;background:#2a1b0f}
+.sev-medium{color:var(--med);border-color:#6a5b1c;background:#25210e}
+.sev-low{color:var(--low);border-color:#27497a;background:#0f1f36}
+.st-New{color:#fff;background:#c1263a;border-color:#c1263a}
+.st-Acknowledged{color:var(--med);border-color:#6a5b1c}
+.st-Dispatched{color:var(--low);border-color:#27497a}
+.st-Resolved{color:var(--ok);border-color:#1e6a4d}
+.st-False{color:var(--muted);border-color:var(--line)}
+.bg-crit{background:var(--crit)}.bg-high{background:var(--high)}.bg-medium{background:var(--med)}.bg-low{background:var(--low)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.dh{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.dh h1{display:flex;gap:8px;align-items:center}
+.scene{border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#000}
+.scene svg{display:block;width:100%;height:auto}
+body[data-privacy="on"] .bgl{filter:blur(5px)}
+.fr{display:flex;gap:6px;margin:8px 0;align-items:center;flex-wrap:wrap}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.sig{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:12px;padding:2px 9px;color:var(--muted);background:var(--bg);cursor:default}
+button.chip{cursor:pointer}button.chip[aria-pressed="true"]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+.conf{height:6px;background:var(--bg);border-radius:3px;overflow:hidden;margin-top:6px}.conf i{display:block;height:100%;background:var(--accent)}
+.tl{list-style:none;margin:8px 0 0;padding:0;border-left:2px solid var(--line)}
+.tl li{padding:0 0 10px 12px;position:relative}
+.tl li:before{content:"";position:absolute;left:-6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--panel2);border:2px solid var(--accent)}
+.tl .ts{font:12px var(--mono);color:var(--muted)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font:500 11px var(--sans);text-align:left;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr[data-act]{cursor:pointer}.tbl tr[data-act]:hover td{background:var(--panel2)}
+.tbl tr.on td{background:var(--panel2)}
+.tscroll{overflow:auto}
+.map{width:100%;height:auto;display:block;background:#0b1424;border-radius:8px}
+.map .corr{fill:#0f1a2e}
+.map .room{fill:#13203a;stroke:#2a3d63;stroke-width:1.5}
+.map .room.rs{stroke-dasharray:5 4;stroke:#6b7fa8}
+.map .room.hot-critical{stroke:var(--crit);stroke-width:3;fill:#2a1420}
+.map .room.hot-high{stroke:var(--high);stroke-width:3;fill:#271b14}
+.map .room.hot-medium{stroke:var(--med);stroke-width:3}
+.map text{fill:#b7c4dc;font:500 13px var(--sans)}
+.map .rt{fill:#7f90ad;font:500 10px var(--mono)}
+.map .pin{cursor:pointer}
+.map .ring{transform-box:fill-box;transform-origin:center;animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.map .ring{animation:none;opacity:.35}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;align-items:start}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}
+.heat-wrap{min-width:0}.heat{display:grid;grid-template-columns:130px repeat(8,1fr);gap:3px;font-size:12px}
+.heat div{padding:6px 2px;text-align:center;border-radius:3px}
+.heat .h{color:var(--muted);font:11px var(--mono)}.heat .z{text-align:left;color:var(--text);padding-left:2px}
+.sw{position:relative;width:38px;height:22px;border-radius:11px;background:var(--line);border:0;cursor:pointer;flex:none}
+.sw:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked="true"]{background:var(--accent)}.sw[aria-checked="true"]:after{left:19px}
+.sw[disabled]{opacity:.5;cursor:not-allowed}
+input[type=range]{accent-color:var(--accent);width:130px}
+.rep{max-width:860px}
+.rep h3{margin:18px 0 6px;font-size:15px}.rep p,.rep li{max-width:70ch}.rep ul{padding-left:20px;margin:6px 0}
+.draft{border:1px dashed #6a5b1c;color:var(--med);border-radius:6px;padding:6px 10px;font-size:12px;margin:10px 0}
+.spin{color:var(--muted);padding:30px 0}
+.overlay{position:fixed;inset:0;background:rgba(3,7,14,.7);display:grid;place-items:center;z-index:20;padding:16px}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:460px;width:100%}
+.modal h1{margin-bottom:8px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);padding:9px 16px;border-radius:8px;z-index:30}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.stg{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:4px 9px;color:var(--muted)}.stg.on{color:#06121c;font-weight:600;border-color:transparent}.stg.l0{background:var(--low)}.stg.l1{background:var(--med)}.stg.l2{background:var(--high)}.stg.l3{background:var(--crit)}
+.ok{color:var(--ok)}.bad{color:var(--crit)}.warn{color:var(--med)}
+.banner{background:#2a1118;border:1px solid #7a2a35;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.node{display:grid;gap:4px}
+.meter{height:6px;background:var(--bg);border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--accent)}
+@media (max-width:980px){.md,.two{grid-template-columns:1fr}.md>.pane{position:static;max-height:none}.md>.list{max-height:none}.cols{grid-template-columns:1fr}}
+@media (max-width:760px){.demo,.clock,.av{display:none}.top .sel{max-width:150px}.nav button{white-space:nowrap}.heat{grid-template-columns:96px repeat(8,minmax(26px,1fr));font-size:11px}.heat-wrap{overflow-x:auto}#app{grid-template-columns:1fr;grid-template-rows:56px auto 1fr}.top{grid-column:1}.nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.nav .who{display:none}.site,.prod{display:none}.main{padding:12px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const BASE=14*3600+42*60, T0=Date.now();
+const el_=()=>Math.floor((Date.now()-T0)/1000);
+const NOW=()=>BASE+el_();
+const pad=n=>String(n).padStart(2,'0');
+const fmt=ts=>{ts=Math.floor(ts);return pad(Math.floor(ts/3600)%24)+':'+pad(Math.floor(ts/60)%60)+':'+pad(ts%60)};
+const fmtHM=ts=>fmt(ts).slice(0,5);
+const age=s=>{s=Math.max(0,Math.floor(s));return s<3600?Math.floor(s/60)+'m '+pad(s%60)+'s':Math.floor(s/3600)+'h '+pad(Math.floor(s/60)%60)+'m'};
+const rnd=seed=>{let s=seed;return()=>{s=(s*16807)%2147483647;return(s-1)/2147483646}};
+const ICON=(p)=>`<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const TYPES={
+ fall:{l:'Patient fall',i:'<circle cx="15" cy="6" r="2"/><path d="M2 16h16M4 12l8-1 4 5"/>'},
+ violence:{l:'Violence / aggression',i:'<path d="M11 2L4 11h5l-1 7 7-9h-5z"/>'},
+ restricted:{l:'Restricted-area access',i:'<rect x="4" y="9" width="12" height="8" rx="1"/><path d="M7 9V6a3 3 0 016 0v3"/>'},
+ infant:{l:'Infant security',i:'<circle cx="10" cy="6" r="3"/><path d="M4 17c0-4 3-6 6-6s6 2 6 6z"/>'},
+ fire:{l:'Fire / smoke',i:'<path d="M10 2c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>'},
+ wandering:{l:'Wandering',i:'<path d="M3 10h12M11 5l5 5-5 5"/>'},
+ bedexit:{l:'Bed exit',i:'<path d="M2 15V5M2 11h16v4M2 15h16"/>'},
+ crowd:{l:'Crowding',i:'<circle cx="6" cy="7" r="2"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="12" r="2"/>'},
+ duress:{l:'Staff duress',i:'<path d="M10 3l7 13H3z"/><path d="M10 8v4M10 14.5v.5"/>'},
+ tamper:{l:'Camera tampering',i:'<rect x="3" y="6" width="14" height="9" rx="2"/><path d="M3 3l14 14"/>'},
+ object:{l:'Unattended object',i:'<rect x="3" y="7" width="14" height="9" rx="1"/><path d="M7 7V4h6v3"/>'}
+};
+const FLOORS=[
+ {n:0,name:'Ground',p:'G',rooms:[['ER Waiting',0],['Main Entrance',0],['Pharmacy',1],['Ambulance Bay',0],['Radiology',0],['Registration',0]]},
+ {n:1,name:'Level 1',p:'L1',rooms:[['Maternity Ward',0],['NICU',1],['Operating Theatres',1],['Recovery',0],['Stairwell B Exit',0],['Cafeteria',0]]},
+ {n:2,name:'Level 2',p:'L2',rooms:[['ICU',0],['Ward A',0],['Ward B',0],['Cardiac Step-down',0],['Family Lounge',0],['Nurse Station',0]]},
+ {n:3,name:'Level 3',p:'L3',rooms:[['Pediatrics',0],['Behavioral Health',0],['Server Room',1],['Admin Offices',0],['Staff Pantry',0],['Rooftop Access',1]]}];
+const roomRect=(f,i)=>i<3?{x:20+i*270,y:24,w:250,h:150}:{x:20+(i-3)*270,y:266,w:250,h:150};
+const roomIdx=(f,z)=>FLOORS[f].rooms.findIndex(r=>r[0]===z);
+const camOf=(f,z)=>FLOORS[f].p+'-R'+(roomIdx(f,z)+1);
+const CAMS=[];(function(){const r=rnd(7);FLOORS.forEach(F=>{for(let i=0;i<6;i++)CAMS.push({id:F.p+'-R'+(i+1),floor:F.n,zone:F.rooms[i][0],x:roomRect(F.n,i).x+roomRect(F.n,i).w-18,y:roomRect(F.n,i).y+18});
+ CAMS.push({id:F.p+'-C1',floor:F.n,zone:'Corridor East',x:200,y:220},{id:F.p+'-C2',floor:F.n,zone:'Corridor West',x:600,y:220})});
+ CAMS.forEach((c,i)=>{c.status='online';c.fps=15;c.lat=Math.round(60+r()*70);c.node='EDGE-0'+(1+c.floor)});
+ const set=(id,st,fps)=>{const c=CAMS.find(c=>c.id===id);c.status=st;c.fps=fps};set('L1-C2','offline',0);set('G-R4','degraded',9);set('L2-C1','degraded',11)})();
+const RESP=['Security Team A','Security Team B','Rapid Response Team','ICU Charge Nurse','Maternity Charge Nurse (Code Pink)','Fire Marshal + Facilities (Code Red)','Behavioral Health Team'];
+const DEF_RESP={fall:'Rapid Response Team',violence:'Security Team A',restricted:'Security Team B',infant:'Maternity Charge Nurse (Code Pink)',fire:'Fire Marshal + Facilities (Code Red)',wandering:'Behavioral Health Team',bedexit:'ICU Charge Nurse',crowd:'Security Team B',object:'Security Team B',duress:'Security Team A',tamper:'Facilities / IT'};
+const mk=(o)=>{o.ts=BASE-o.ago*60;o.cam=camOf(o.floor,o.zone);if(o.type==='fall')o.chk=[1,1,1,1].map(x=>o.status==='Resolved'&&!!x);o.tl=[{ts:o.ts,who:'HospitalSense AI',txt:'Event detected by edge node '+('EDGE-0'+(1+o.floor))+' on camera '+o.cam+'.'},{ts:o.ts+2,who:'System',txt:'Alert created and routed: '+o.notified.join(', ')+'.'}];
+ (o.ex||[]).forEach(e=>o.tl.push({ts:o.ts+e[0],who:e[1],txt:e[2]}));return o};
+const INCIDENTS=[
+ mk({id:'INC-2046',type:'duress',sev:'high',status:'New',zone:'Ambulance Bay',floor:0,ago:2,conf:90,title:'Staff duress signal at ambulance bay',notified:['Console','Mobile push','Pager'],
+  reason:'Panic button pressed and the staff member showed a hands-up defensive posture while a person stood close by. Matches the duress pattern.',sig:['Panic button pressed','Defensive posture','Person within 1 m','Staff alone']}),
+ mk({id:'INC-2045',type:'tamper',sev:'medium',status:'Acknowledged',zone:'Cafeteria',floor:1,ago:9,conf:95,title:'Camera view blocked',notified:['Console'],responder:'Facilities / IT',
+  reason:'More than 90% of the frame went dark within 4 seconds and has stayed that way. Likely covered or knocked out of position.',sig:['Frame blocked 92%','Sudden change','Lasting 9 min'],ex:[[80,'M. Rivera','Acknowledged. Facilities asked to inspect the camera.']]}),
+ mk({id:'INC-2044',type:'fire',sev:'critical',status:'New',zone:'Staff Pantry',floor:3,ago:1,conf:97,title:'Open flame detected on counter',notified:['Console','Mobile push','Pager','Overhead code'],
+  reason:'Flame-colored region with flicker frequency typical of open fire, plus rising smoke plume above the counter. Growth between consecutive frames suggests it is spreading.',sig:['Flame signature','Smoke plume rising','Area growing 3x in 10 s','No person in frame']}),
+ mk({id:'INC-2043',type:'fall',sev:'high',status:'New',zone:'ICU',floor:2,ago:3,conf:94,title:'Person down beside bed 4',notified:['Console','Mobile push','Nurse-call'],
+  reason:'Person moved from standing to horizontal on the floor in under 1.2 s and has stayed motionless for 8 s. Position matches the bed 4 bedside area.',sig:['Posture change: upright to floor','Motionless 8 s','No staff within 5 m']}),
+ mk({id:'INC-2042',type:'infant',sev:'critical',status:'Dispatched',zone:'Stairwell B Exit',floor:1,ago:7,conf:96,title:'Adult carrying infant approaching exit',notified:['Console','Mobile push','Pager','Overhead code'],responder:'Maternity Charge Nurse (Code Pink)',
+  reason:'Adult carrying an infant-sized bundle left the Maternity corridor and moved toward the Stairwell B exit. No staff escort pattern and no scheduled transfer for this route.',sig:['Infant-sized bundle carried','Heading to exit perimeter','No escort pattern','Door alarm armed'],
+  ex:[[40,'M. Rivera','Acknowledged. Code Pink initiated.'],[75,'M. Rivera','Dispatched Maternity Charge Nurse (Code Pink).']]}),
+ mk({id:'INC-2041',type:'violence',lvl:2,sev:'critical',status:'Acknowledged',zone:'ER Waiting',floor:0,ago:12,conf:91,title:'Physical altercation between two people',notified:['Console','Mobile push','Pager'],responder:'Security Team A',
+  reason:'Two people in close contact with rapid arm movement; one person was pushed against the wall. Aggression score stayed above threshold for 6 s.',sig:['Rapid arm motion','Forced contact','Aggression score 0.91','Bystanders retreating'],
+  ex:[[55,'M. Rivera','Acknowledged. Security Team A en route.']]}),
+ mk({id:'INC-2040',type:'violence',lvl:1,sev:'high',status:'Acknowledged',zone:'Registration',floor:0,ago:21,conf:87,title:'Threatening posture toward front-desk staff',notified:['Console','Mobile push'],responder:'Security Team B',
+  reason:'Person leaned over the desk with raised arms and moved toward a staff member, who stepped back. Escalation stage: threatening posture, no contact yet.',sig:['Raised arms','Fast approach to staff','Staff retreating','Aggression score 0.78'],
+  ex:[[90,'M. Rivera','Acknowledged. Security Team B on the way to Registration.']]}),
+ mk({id:'INC-2039',type:'wandering',sev:'medium',status:'Resolved',zone:'Behavioral Health',floor:3,ago:38,conf:88,title:'Resident moving toward ward boundary',notified:['Console','Mobile push'],responder:'Behavioral Health Team',
+  reason:'Person flagged as high elopement risk by the ward crossed the geofence line at the corridor door at night.',sig:['Geofence crossed','Night hours','Walking toward exit'],ex:[[70,'J. Okafor','Team dispatched.'],[260,'Behavioral Health Team','Resident escorted back. Resolved.']]}),
+ mk({id:'INC-2038',type:'bedexit',sev:'medium',status:'Resolved',zone:'Ward A',floor:2,ago:52,conf:90,title:'Fall-risk patient left bed',notified:['Console','Nurse-call'],responder:'ICU Charge Nurse',
+  reason:'Patient on the fall-risk list moved from lying to sitting at the bed edge and then standing without staff present. Alert fired before any fall.',sig:['Lying to standing','Fall-risk bed','No staff within 3 m'],ex:[[45,'D. Patel','Nurse at bedside. Resolved.']]}),
+ mk({id:'INC-2037',type:'fall',sev:'medium',status:'False alarm',zone:'Family Lounge',floor:2,ago:64,conf:71,title:'Possible fall near seating',notified:['Console','Nurse-call'],responder:'Rapid Response Team',
+  reason:'Posture dropped quickly toward the floor, but the person got up again within 3 s. Lower confidence than the usual fall threshold.',sig:['Fast posture drop','Recovered in 3 s','Low confidence'],ex:[[100,'D. Patel','Visitor knelt to pick up an item. Marked false alarm.']]}),
+ mk({id:'INC-2036',type:'fall',sev:'high',status:'Resolved',zone:'Recovery',floor:1,ago:85,conf:90,title:'Person down near recovery bay',notified:['Console','Mobile push','Nurse-call'],responder:'Rapid Response Team',
+  reason:'Person moved to the floor between two bays and stayed down for 12 s. Staff arrived within 55 s.',sig:['Posture change','Motionless 12 s'],ex:[[50,'M. Rivera','Acknowledged.'],[110,'Rapid Response Team','On scene. Assessed, no injury.'],[480,'M. Rivera','Resolved.']]}),
+ mk({id:'INC-2035',type:'violence',lvl:0,sev:'medium',status:'Resolved',zone:'Registration',floor:0,ago:97,conf:82,title:'Escalating argument at the desk',notified:['Console'],responder:'Security Team B',
+  reason:'Agitated posture and animated arm gestures toward staff. No contact. Caught at the earliest escalation stage.',sig:['Agitated posture','Aggression score 0.55'],ex:[[120,'M. Rivera','Officer stood by. Visitor calmed down. Resolved.']]}),
+ mk({id:'INC-2034',type:'fall',sev:'high',status:'Resolved',zone:'Ward B',floor:2,ago:124,conf:92,title:'Person down in corridor',notified:['Console','Mobile push','Nurse-call'],responder:'Rapid Response Team',
+  reason:'Person transitioned to the floor and did not get up within 10 s. Staff reached the person in 70 s.',sig:['Posture change','Motionless 10 s'],ex:[[60,'D. Patel','Acknowledged.'],[130,'Rapid Response Team','On scene. Patient assessed, no injury.'],[520,'D. Patel','Resolved.']]}),
+ mk({id:'INC-2033',type:'violence',lvl:1,sev:'low',status:'False alarm',zone:'Cafeteria',floor:1,ago:141,conf:66,title:'Possible shoving near tray line',notified:['Console'],
+  reason:'Brief contact between two people with fast arm movement. Relaxed posture afterwards.',sig:['Brief contact','Low confidence'],ex:[[200,'M. Rivera','Staff joking around. False alarm.']]}),
+ mk({id:'INC-2032',type:'violence',lvl:1,sev:'medium',status:'Resolved',zone:'ER Waiting',floor:0,ago:160,conf:84,title:'Raised voices and shoving',notified:['Console','Mobile push'],responder:'Security Team A',
+  reason:'Two people with agitated posture and one shove. Contact ended within 3 s.',sig:['Shove detected','Aggression score 0.62'],ex:[[80,'M. Rivera','Team A de-escalated. Resolved.']]})
+];
+const ROLES={
+ operator:{name:'Security Operator',user:'M. Rivera',ini:'MR',nav:['command','incidents','map','ops','health'],home:'command'},
+ nurse:{name:'Charge Nurse · Level 2',user:'D. Patel',ini:'DP',nav:['command','map','reports'],home:'command'},
+ manager:{name:'Security Manager',user:'J. Okafor',ini:'JO',nav:['command','incidents','map','ops','analytics','reports','health'],home:'command'},
+ admin:{name:'Risk & Compliance',user:'S. Whitfield',ini:'SW',nav:['analytics','incidents','ops','reports','rules','compliance','health'],home:'analytics'}
+};
+const NAV={command:'Command Center',incidents:'Incidents',map:'Floor Map',ops:'Operations',analytics:'Analytics',reports:'AI Reports',rules:'Detection Rules',compliance:'Privacy & Audit',health:'System Health'};
+const RULES=[
+ {t:'fall',n:'Patient fall detection',on:true,s:70,z:'All patient floors',sch:'24/7',ch:['Console','Push','Nurse-call'],esc:2},
+ {t:'bedexit',n:'Bed exit (fall-risk beds)',on:true,s:60,z:'ICU, Ward A, Ward B',sch:'24/7',ch:['Console','Nurse-call'],esc:3},
+ {t:'wandering',n:'Wandering / elopement',on:true,s:65,z:'Behavioral Health, Pediatrics',sch:'24/7',ch:['Console','Push'],esc:2},
+ {t:'violence',n:'Violence / aggression',on:true,s:75,z:'ER, Registration, Entrances',sch:'24/7',ch:['Console','Push','Pager'],esc:1},
+ {t:'restricted',n:'Restricted-area access and tailgating',on:true,s:70,z:'Pharmacy, OT, NICU, Server Room, Rooftop',sch:'24/7',ch:['Console','Push'],esc:3},
+ {t:'infant',n:'Infant security',on:true,s:85,z:'Maternity, NICU, Stairwell B',sch:'24/7',ch:['Console','Push','Pager','Overhead'],esc:0},
+ {t:'fire',n:'Fire and smoke',on:true,s:80,z:'All zones',sch:'24/7',ch:['Console','Push','Pager','Overhead'],esc:0},
+ {t:'duress',n:'Staff duress (panic button + posture)',on:true,s:75,z:'ER, Ambulance Bay, Registration, Pharmacy',sch:'24/7',ch:['Console','Push','Pager'],esc:1},
+ {t:'tamper',n:'Camera tampering and blind spots',on:true,s:80,z:'All cameras',sch:'24/7',ch:['Console'],esc:5},
+ {t:'crowd',n:'Crowding and queue limits',on:true,s:50,z:'Main Entrance, ER Waiting',sch:'06:00–22:00',ch:['Console'],esc:10},
+ {t:'object',n:'Unattended object',on:false,s:55,z:'Main Entrance, Registration',sch:'24/7',ch:['Console'],esc:10}
+];
+const CHANNELS=['Console','Push','Pager','SMS','Nurse-call','Overhead','Email'];
+const AUDIT=[
+ [BASE-62*60,'S. Whitfield','Risk & Compliance','Viewed incident report','INC-2034'],
+ [BASE-48*60,'M. Rivera','Security Operator','Exported evidence package','INC-2036'],
+ [BASE-33*60,'J. Okafor','Security Manager','Changed rule sensitivity','Restricted-area access'],
+ [BASE-27*60,'D. Patel','Charge Nurse','Viewed incident clip','INC-2038'],
+ [BASE-15*60,'M. Rivera','Security Operator','Viewed incident clip','INC-2041'],
+ [BASE-9*60,'S. Whitfield','Risk & Compliance','Opened audit log','All users'],
+ [BASE-4*60,'M. Rivera','Security Operator','Viewed incident clip','INC-2042']
+].map(a=>({ts:a[0],user:a[1],role:a[2],act:a[3],obj:a[4]}));
+const S={role:'operator',view:'command',sel:'INC-2043',feed:'active',type:'',q:'',stF:'',floor:3,frame:1,privacy:true,modal:null,toast:'',repKind:'shift',repShift:'live',repInc:'INC-2043',rep:null,repShown:0,camF:'all',resp:{},rules:RULES};
+const SEVR={critical:0,high:1,medium:2,low:3};
+const isActive=i=>i.status==='New'||i.status==='Acknowledged'||i.status==='Dispatched';
+const stKey=s=>s==='False alarm'?'False':s;
+const visible=i=>S.role!=='nurse'||i.floor===2||(isActive(i)&&(i.type==='fire'||i.type==='infant'));
+const byPri=(a,b)=>(isActive(b)-isActive(a))||(SEVR[a.sev]-SEVR[b.sev])||(b.ts-a.ts);
+const find=id=>INCIDENTS.find(i=>i.id===id);
+/* ---------- CCTV-style incident frames (anonymous pose skeletons, no faces) ---------- */
+function person(x,gy,s,pose,ang,col){
+ col=col||'#7cf5e3';
+ let sh=[[-12,-76],[12,-76]],el=[[-16,-60],[16,-60]],ha=[[-17,-44],[17,-44]],kn=[[-7,-24],[7,-24]],ft=[[-9,0],[9,0]];
+ if(pose==='up'){el[1]=[30,-84];ha[1]=[40,-104]}
+ if(pose==='carry'){el=[[8,-62],[18,-62]];ha=[[24,-54],[26,-54]]}
+ if(pose==='walk'){kn[0]=[-10,-24];ft[0]=[-19,0];kn[1]=[10,-24];ft[1]=[15,0]}
+ const L=(a,b)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
+ return `<g transform="translate(${x},${gy}) scale(${s}) rotate(${ang||0} 0 0)" stroke="${col}" stroke-width="2.6" stroke-linecap="round" fill="none" vector-effect="non-scaling-stroke">
+ <circle cx="0" cy="-92" r="8"/>${L([0,-82],[0,-48])}${L(sh[0],sh[1])}${L(sh[0],el[0])}${L(el[0],ha[0])}${L(sh[1],el[1])}${L(el[1],ha[1])}${L([0,-48],kn[0])}${L(kn[0],ft[0])}${L([0,-48],kn[1])}${L(kn[1],ft[1])}</g>`;
+}
+function scene(inc,f){
+ const T=inc.type,sevc={critical:'#ff4d5e',high:'#ff9a3d',medium:'#f2cf48',low:'#5aa9ff'}[inc.sev];
+ const dark=T==='wandering'||T==='bedexit';
+ let bg=`<rect width="640" height="360" fill="${dark?'#0a1019':'#111b29'}"/><rect width="640" height="210" fill="${dark?'#101926':'#17243a'}"/><rect y="210" width="640" height="150" fill="${dark?'#0b121c':'#0f1823'}"/><path d="M0 210H640" stroke="#2a3a50"/><path d="M80 210L-60 360M200 210L140 360M320 210V360M440 210L500 360M560 210L700 360" stroke="#1b2a3e" stroke-width="1"/>`;
+ let fg='',box=null,label='';
+ const lab=(ev)=>f===0?'TRACKING':ev;
+ const col=f===0?'#2dd4bf':sevc;
+ if(T==='fall'||T==='bedexit'){
+  bg+=`<rect x="60" y="238" width="190" height="46" rx="4" fill="#25374f"/><rect x="60" y="238" width="44" height="26" rx="4" fill="#32486a"/><path d="M330 90V300" stroke="#3a4f6e" stroke-width="3"/><circle cx="330" cy="90" r="6" fill="#3a4f6e"/>`;
+  if(T==='fall'){const a=[0,42,90][f];fg=person(f===2?275:330,320,1.7,'stand',a);box=[[285,140,80,185],[255,200,150,125],[262,282,190,48]][f];label=lab('FALL · '+inc.conf+'%')}
+  else{ if(f===0)fg=person(70,262,1.3,'stand',90);else if(f===1)fg=person(255,288,1.5,'stand',28);else fg=person(270,320,1.7,'stand',0);box=[[60,225,190,64],[205,170,90,125],[225,140,90,185]][f];label=lab('BED EXIT · '+inc.conf+'%')}
+ }
+ if(T==='violence'){
+  bg+=`<rect x="40" y="250" width="150" height="14" fill="#25374f"/><rect x="460" y="250" width="150" height="14" fill="#25374f"/>`;
+  fg=person(260,322,1.6,f===0?'stand':'up',0)+person(f===2?385:350,322,1.6,'stand',[0,12,72][f]);
+  box=[[225,150,170,180],[215,150,210,180],[215,150,250,185]][f];label=lab('AGGRESSION · '+inc.conf+'%');
+ }
+ if(T==='restricted'){
+  bg+=`<rect x="430" y="100" width="100" height="205" fill="#0b1018" stroke="#3a4f6e" stroke-width="3"/><rect x="438" y="108" width="84" height="190" fill="#16222f"/><polygon points="410,305 560,305 610,355 360,355" fill="#ff4d5e" opacity=".22"/><text x="486" y="95" fill="#ff9a9a" font-family="IBM Plex Mono,monospace" font-size="11" text-anchor="middle">RESTRICTED</text>`;
+  const x1=[150,380,478][f],x2=[90,330,452][f];fg=person(x2,325,1.45,'walk',0)+person(x1,325,1.5,'walk',0);box=[[x2-30,160,x1-x2+90,175],[x2-30,160,x1-x2+90,175],[x2-30,160,x1-x2+90,175]][f];label=lab('2 ENTRIES / 1 ACCESS · '+inc.conf+'%');
+ }
+ if(T==='infant'){
+  bg+=`<rect x="500" y="95" width="100" height="210" fill="#0b1018" stroke="#3a4f6e" stroke-width="3"/><rect x="520" y="70" width="60" height="18" fill="#0d5a3a"/><text x="550" y="83" fill="#7dffb8" font-family="IBM Plex Mono,monospace" font-size="12" text-anchor="middle">EXIT</text><path d="M440 215V360" stroke="#ff4d5e" stroke-width="2" stroke-dasharray="6 5"/><text x="440" y="205" fill="#ff9a9a" font-family="IBM Plex Mono,monospace" font-size="10" text-anchor="middle">EXIT PERIMETER</text>`;
+  const x=[110,290,415][f];fg=person(x,325,1.55,'carry',0)+`<ellipse cx="${x+50}" cy="${325-82}" rx="15" ry="10" fill="#e9dcff" opacity=".9" transform="rotate(-18 ${x+50} 243)"/>`;box=[[x-30,150,115,185],[x-30,150,115,185],[x-30,150,115,185]][f];label=lab('INFANT NEAR EXIT · '+inc.conf+'%');
+ }
+ if(T==='fire'){
+  bg+=`<rect x="300" y="250" width="280" height="22" fill="#2a3b55"/><rect x="300" y="272" width="280" height="88" fill="#1b2a40"/>`;
+  const g=[0.5,1,1.7][f];
+  const smoke=[0.18,0.32,0.5][f];
+  fg=`<ellipse cx="430" cy="${200-f*40}" rx="${50+f*40}" ry="${34+f*28}" fill="#8896a8" opacity="${smoke}"/><ellipse cx="450" cy="${150-f*30}" rx="${40+f*38}" ry="${26+f*22}" fill="#8896a8" opacity="${smoke*.8}"/>
+  <g transform="translate(430,250) scale(${g})"><path d="M0 0C-26-4-30-34-12-52-12-36 0-34 2-62 16-40 34-24 24-6 20 0 10 2 0 0z" fill="#ff7a1a"/><path d="M0 0C-12-3-14-20-4-32-2-22 4-20 6-34 14-22 20-12 12-2 8 1 4 2 0 0z" fill="#ffd34a"/></g>`+person(120,325,1.5,'walk',0,'#7cf5e3');
+  const s=g;box=[[395-14*s,250-80*s,70+28*s,90*s],[395-14*s,250-80*s,70+28*s,90*s],[380-20*s,250-85*s,90+30*s,100*s]][f];label=lab('FLAME · '+inc.conf+'%');
+ }
+ if(T==='wandering'){
+  bg+=`<rect x="520" y="100" width="90" height="205" fill="#05090f" stroke="#2f4260" stroke-width="3"/><path d="M455 120V350" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="7 6"/><text x="455" y="112" fill="#6ee7d6" font-family="IBM Plex Mono,monospace" font-size="10" text-anchor="middle">WARD BOUNDARY</text>`;
+  const x=[110,270,430][f];fg=person(x,325,1.5,'walk',0);box=[[x-30,160,95,175],[x-30,160,95,175],[x-30,160,95,175]][f];label=lab('WANDERING · '+inc.conf+'%');
+ }
+ if(T==='crowd'){
+  const r=rnd(11),n=[8,14,22][f];bg+=`<rect x="120" y="215" width="400" height="140" fill="none" stroke="#5aa9ff" stroke-dasharray="6 5"/>`;
+  for(let k=0;k<n;k++){fg+=person(140+r()*360,255+r()*95,0.5+(r()*0.15),'stand',0,'#7cf5e3')}
+  box=[[120,215,400,140],[120,215,400,140],[120,215,400,140]][f];label=lab('OCCUPANCY '+n+' / LIMIT 15');
+ }
+ if(T==='duress'){bg+=`<rect x="60" y="250" width="170" height="14" fill="#25374f"/><rect x="480" y="120" width="100" height="185" fill="#0b1018" stroke="#3a4f6e" stroke-width="3"/>`;fg=person(280,325,1.6,'up',0)+person(f===0?460:370,325,1.6,'walk',0,'#ffb4bd');box=[[250,150,230,180],[250,150,230,180],[250,150,230,180]][f];label=lab('DURESS SIGNAL · '+inc.conf+'%')}
+ if(T==='tamper'){fg=`<rect width="640" height="360" fill="#05080d" opacity="${[0.2,0.7,0.95][f]}"/>`+(f<2?person(300,325,1.5,'walk',0):'');box=[[20,50,600,290],[20,50,600,290],[20,50,600,290]][f];label=lab('VIEW BLOCKED · '+[8,65,92][f]+'%')}
+ if(T==='object'){
+  bg+=`<rect x="260" y="305" width="62" height="38" rx="4" fill="#4a3a28" stroke="#b08a52"/><path d="M276 305v-8h30v8" stroke="#b08a52" fill="none"/>`;
+  const x=[330,430,560][f];fg=person(x,325,1.4,'walk',0);box=[[255,296,75,52],[255,296,75,52],[255,296,75,52]][f];label=lab('UNATTENDED · '+(f===2?'5 MIN':'WATCHING'));
+ }
+ const t=inc.ts+[-5,0,10][f];
+ const ov=`<rect width="640" height="360" fill="url(#scan)" opacity=".5"/><rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="none" stroke="${col}" stroke-width="2"/><rect x="${box[0]}" y="${box[1]-20}" width="${Math.min(label.length*7.4+12,300)}" height="19" fill="${col}"/><text x="${box[0]+6}" y="${box[1]-6}" font-family="IBM Plex Mono,monospace" font-size="11" font-weight="500" fill="#06121c">${label}</text>
+ <text x="12" y="22" font-family="IBM Plex Mono,monospace" font-size="12" fill="#d8e4f5">CAM ${inc.cam} · ${inc.zone.toUpperCase()}</text><text x="12" y="347" font-family="IBM Plex Mono,monospace" font-size="12" fill="#d8e4f5">${fmt(t)}  (${['-5 s','EVENT','+10 s'][f]})</text><circle cx="612" cy="18" r="5" fill="#ff4d5e"/><text x="598" y="22" font-family="IBM Plex Mono,monospace" font-size="11" fill="#d8e4f5" text-anchor="end">CLIP</text>`;
+ return `<svg viewBox="0 0 640 360" role="img" aria-label="Incident frame, ${TYPES[T].l}, ${['5 seconds before','event','10 seconds after'][f]}"><defs><pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000"/></pattern></defs><g class="bgl">${bg}</g>${fg}${ov}</svg>`;
+}
+/* ---------- components ---------- */
+const sevPill=s=>`<span class="pill sev-${s}">${s}</span>`;
+const stPill=s=>`<span class="pill st-${stKey(s)}">${s}</span>`;
+const typeIc=t=>ICON(TYPES[t].i);
+const tile=(l,v,d,c)=>`<div class="tile ${c||''}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d||'&nbsp;'}</div></div>`;
+function feedCard(i){
+ return `<button class="card" data-act="pick" data-id="${i.id}" aria-selected="${S.sel===i.id}"><span class="bar bg-${i.sev}"></span><span><span class="t">${typeIc(i.type)}<span>${i.title}</span></span>
+ <span class="m"><span class="mono">${i.id}</span><span>${i.zone} · ${FLOORS[i.floor].name}</span><span class="mono" ${isActive(i)?`data-since="${i.ts}"`:''}>${isActive(i)?age(NOW()-i.ts):fmtHM(i.ts)}</span></span>
+ <span class="m">${sevPill(i.sev)} ${stPill(i.status)}</span></span></button>`;
+}
+const LV=['Verbal agitation','Threatening posture','Physical contact','Weapon suspected'],CK=['Patient assessed at bedside','Vitals recorded','Physician notified','Incident report filed'];
+function extra(i){
+ if(i.type==='violence')return `<div style="margin-top:12px"><h2>Escalation stage</h2><div class="stages">${LV.map((l,n)=>`<span class="stg${n<=i.lvl?' on l'+i.lvl:''}">${n+1}. ${l}</span>`).join('')}</div><div class="muted" style="font-size:12px;margin-top:4px">Earlier stages give staff time to step in before anyone is hurt.</div></div>`;
+ if(i.type==='fall')return `<div style="margin-top:12px"><h2>Post-fall checklist</h2><div class="sig">${CK.map((l,n)=>`<button class="chip" data-act="chk" data-id="${i.id}" data-n="${n}" aria-pressed="${!!i.chk[n]}">${l}</button>`).join('')}</div></div>`;
+ return '';
+}
+function detail(i){
+ if(!i)return `<div class="panel empty">Select an incident to see the AI assessment, evidence and response actions.</div>`;
+ const act=isActive(i),r=S.resp[i.id]||i.responder||DEF_RESP[i.type];
+ const resp=`<select class="sel" id="resp" data-chg="resp" data-id="${i.id}" aria-label="Responder">${RESP.map(x=>`<option${x===r?' selected':''}>${x}</option>`).join('')}</select>`;
+ let btns='';
+ if(i.status==='New')btns=`<button class="btn pri" data-act="ack" data-id="${i.id}">Acknowledge</button>`;
+ if(act)btns+=`${resp}<button class="btn pri" data-act="dispatch" data-id="${i.id}">Dispatch</button>${i.sev!=='critical'?`<button class="btn" data-act="escalate" data-id="${i.id}">Escalate</button>`:''}<button class="btn" data-act="resolve" data-id="${i.id}">Resolve</button><button class="btn danger" data-act="false" data-id="${i.id}">False alarm</button>`;
+ else btns=`<button class="btn" data-act="reopen" data-id="${i.id}">Reopen</button>`;
+ return `<div class="panel">
+ <div class="dh"><div><h1>${typeIc(i.type)}${i.title}</h1><div class="muted"><span class="mono">${i.id}</span> · ${TYPES[i.type].l} · ${i.zone}, ${FLOORS[i.floor].name} · camera <span class="mono">${i.cam}</span></div></div>
+ <div class="row">${sevPill(i.sev)} ${stPill(i.status)} <span class="mono">${act?`<span data-since="${i.ts}">${age(NOW()-i.ts)}</span> open`:fmtHM(i.ts)}</span></div></div>
+ <div class="scene">${scene(i,S.frame)}</div>
+ <div class="fr"><span class="muted" style="font-size:12px">Incident clip</span>${['−5 s','Event','+10 s'].map((l,n)=>`<button class="chip" data-act="frame" data-n="${n}" aria-pressed="${S.frame===n}">${l}</button>`).join('')}<button class="btn sm" data-act="play">Play clip</button><span class="spacer"></span><button class="btn sm" data-act="evidence" data-id="${i.id}">Export evidence</button></div>
+ <div class="cols"><div><h2>AI assessment</h2><p style="margin:6px 0 0">${i.reason}</p><div class="conf" role="img" aria-label="Confidence ${i.conf} percent"><i style="width:${i.conf}%"></i></div><div class="muted" style="font-size:12px;margin-top:3px">Confidence ${i.conf}% · anonymous analysis, no facial recognition</div><div class="sig">${i.sig.map(s=>`<span class="chip">${s}</span>`).join('')}</div>
+ <div class="muted" style="font-size:12px;margin-top:10px">Notified: ${i.notified.join(' · ')}</div></div>
+ <div><h2>Timeline</h2><ul class="tl">${i.tl.slice().sort((a,b)=>a.ts-b.ts).map(e=>`<li><span class="ts">${fmt(e.ts)}</span> · ${e.who}<br>${e.txt}</li>`).join('')}</ul></div></div>
+ ${extra(i)}
+ <div class="acts">${btns}<span class="spacer"></span><button class="btn sm" data-act="tomap" data-id="${i.id}">View on map</button><button class="btn sm" data-act="toreport" data-id="${i.id}">Generate report</button></div></div>`;
+}
+/* ---------- views ---------- */
+function vCommand(){
+ const L=INCIDENTS.filter(visible),A=L.filter(isActive),nurse=S.role==='nurse';
+ const cams=CAMS.filter(c=>!nurse||c.floor===2),on=cams.filter(c=>c.status==='online').length;
+ let list=L.filter(i=>(S.feed==='all'||isActive(i))&&(!S.type||i.type===S.type)).sort(byPri);
+ const away=nurse?A.filter(i=>i.floor!==2):[];
+ const codes=(S.role==='operator'||S.role==='manager')?`<div class="codes"><span class="muted" style="align-self:center;font-size:12px">Facility codes</span>${[['pink','Code Pink','Infant abduction'],['red','Code Red','Fire'],['silver','Code Silver','Active threat'],['lock','Lockdown','Secure doors']].map(c=>`<button class="btn code ${c[0]}" data-act="code" data-c="${c[1]}|${c[2]}">${c[1]}<span class="muted"> · ${c[2]}</span></button>`).join('')}</div>`:'';
+ return `<h1>${nurse?'Level 2 unit alerts':'Command Center'}</h1><p class="sub">${nurse?'Patient-safety alerts for ICU, Ward A, Ward B and Cardiac Step-down. Critical fire and infant alerts elsewhere appear here too.':'Live incident feed for St. Meridian Medical Center. Video is stored only for incidents.'}</p>
+ ${away.length?`<div class="banner"><b>Hospital-wide:</b> ${away.map(i=>`${TYPES[i.type].l} on ${FLOORS[i.floor].name} (${i.zone})`).join(' · ')}</div>`:''}
+ <div class="kpis">${tile('Open incidents',A.length,A.filter(i=>i.status==='New').length+' awaiting acknowledgement')}${tile('Falls open',A.filter(i=>i.type==='fall').length,L.filter(i=>i.type==='fall').length+' today')}${nurse?tile('Bed-exit warnings',L.filter(i=>i.type==='bedexit').length,'Caught before a fall'):tile('Violence open',A.filter(i=>i.type==='violence').length,L.filter(i=>i.type==='violence').length+' today','crit')}${tile('Median time to acknowledge','0:42','Last 24 h, target 1:00')}${tile('Cameras online',on+' / '+cams.length,(cams.length-on)+' need attention')}</div>
+ <div class="grid2" style="margin-bottom:12px"><div class="panel"><h2>Fall prevention and response</h2><div class="row" style="gap:22px;margin-top:8px"><div><div class="mono" style="font-size:20px">${L.filter(i=>i.type==='bedexit').length}</div><div class="muted" style="font-size:12px">Bed-exit warnings, before a fall</div></div><div><div class="mono" style="font-size:20px">1m 10s</div><div class="muted" style="font-size:12px">Avg time to reach patient</div></div><div><div class="mono" style="font-size:20px">14</div><div class="muted" style="font-size:12px">Fall-risk beds watched</div></div></div></div>
+${nurse?'<div class="panel"><h2>Level 2 right now</h2><div class="row" style="gap:22px;margin-top:8px"><div><div class="mono" style="font-size:20px">4</div><div class="muted" style="font-size:12px">Units covered</div></div><div><div class="mono" style="font-size:20px">7 / 8</div><div class="muted" style="font-size:12px">Unit cameras online</div></div><div><div class="mono" style="font-size:20px">2</div><div class="muted" style="font-size:12px">Nurses on call</div></div></div></div>':` <div class="panel"><h2>Violence and aggression</h2><div class="row" style="gap:22px;margin-top:8px"><div><div class="mono" style="font-size:20px">${L.filter(i=>i.type==='violence'&&i.lvl<=1).length}</div><div class="muted" style="font-size:12px">Caught before physical contact</div></div><div><div class="mono" style="font-size:20px">ER Waiting</div><div class="muted" style="font-size:12px">Hotspot today</div></div><div><div class="mono" style="font-size:20px">2m 05s</div><div class="muted" style="font-size:12px">Avg time to officer on scene</div></div></div></div>`}</div>
+ ${codes}
+ <div class="md"><div><div class="filters"><div class="seg" role="group" aria-label="Feed filter"><button data-act="feed" data-v="active" aria-pressed="${S.feed==='active'}">Open</button><button data-act="feed" data-v="all" aria-pressed="${S.feed==='all'}">All today</button></div>
+ ${[['','All types'],['fall','Falls'],['violence','Violence']].map(x=>`<button class="chip" data-act="qt" data-v="${x[0]}" aria-pressed="${S.type===x[0]}">${x[1]}</button>`).join('')}</div>
+ <div class="list">${list.map(feedCard).join('')||'<div class="panel empty">No incidents match.</div>'}</div></div>
+ <div class="pane">${detail(find(S.sel))}</div></div>`;
+}
+function vIncidents(){
+ let L=INCIDENTS.filter(visible).filter(i=>(!S.stF||(S.stF==='open'?isActive(i):!isActive(i)))&&(!S.type||i.type===S.type)&&(!S.q||(i.id+i.title+i.zone).toLowerCase().includes(S.q.toLowerCase()))).sort((a,b)=>b.ts-a.ts);
+ return `<h1>Incidents</h1><p class="sub">Searchable history with evidence, response and outcome.</p>
+ <div class="filters"><input class="sel" id="q" data-inp="q" placeholder="Search ID, zone or title" value="${S.q}" aria-label="Search incidents" style="min-width:220px"><div class="seg" role="group" aria-label="Status filter">${[['','All'],['open','Open'],['closed','Closed']].map(x=>`<button data-act="stf" data-v="${x[0]}" aria-pressed="${S.stF===x[0]}">${x[1]}</button>`).join('')}</div>
+ <select class="sel" data-chg="type" aria-label="Filter by type"><option value="">All types</option>${Object.keys(TYPES).map(t=>`<option value="${t}"${S.type===t?' selected':''}>${TYPES[t].l}</option>`).join('')}</select><span class="muted">${L.length} incidents</span></div>
+ <div class="md" style="grid-template-columns:minmax(420px,1fr) minmax(0,1.1fr)"><div class="panel tscroll" style="padding:0"><table class="tbl"><thead><tr><th>ID</th><th>Type</th><th>Severity</th><th>Zone</th><th>Status</th><th>Time</th></tr></thead><tbody>
+ ${L.map(i=>`<tr data-act="pick" data-id="${i.id}" class="${S.sel===i.id?'on':''}"><td class="mono">${i.id}</td><td>${TYPES[i.type].l}</td><td>${sevPill(i.sev)}</td><td>${i.zone}</td><td>${stPill(i.status)}</td><td class="mono">${fmtHM(i.ts)}</td></tr>`).join('')}</tbody></table></div><div class="pane">${detail(find(S.sel))}</div></div>`;
+}
+function mapSvg(fl){
+ const F=FLOORS[fl],act=INCIDENTS.filter(i=>i.floor===fl&&isActive(i));
+ let s=`<svg class="map" viewBox="0 0 810 440" role="img" aria-label="${F.name} floor plan"><rect x="20" y="186" width="770" height="68" class="corr"/>`;
+ F.rooms.forEach((r,i)=>{const g=roomRect(fl,i),hot=act.filter(a=>a.zone===r[0]).sort((a,b)=>SEVR[a.sev]-SEVR[b.sev])[0];
+  s+=`<rect class="room${r[1]?' rs':''}${hot?' hot-'+hot.sev:''}" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="6"/><text x="${g.x+14}" y="${g.y+28}">${r[0]}</text>${r[1]?`<text class="rt" x="${g.x+14}" y="${g.y+44}">RESTRICTED ZONE</text>`:''}`});
+ CAMS.filter(c=>c.floor===fl).forEach(c=>{const k=c.status==='online'?'#2dd4bf':c.status==='degraded'?'#f2cf48':'#ff4d5e';s+=`<g><title>${c.id} · ${c.status}</title><rect x="${c.x-5}" y="${c.y-5}" width="10" height="10" rx="2" fill="${k}" opacity=".9"/></g>`});
+ const cnt={};act.forEach(a=>{const g=roomRect(fl,roomIdx(fl,a.zone));const n=cnt[a.zone]=(cnt[a.zone]||0);cnt[a.zone]++;const cx=g.x+g.w/2+n*34-10,cy=g.y+g.h/2+18,c={critical:'#ff4d5e',high:'#ff9a3d',medium:'#f2cf48',low:'#5aa9ff'}[a.sev];
+  s+=`<g class="pin" data-act="pick" data-id="${a.id}" tabindex="0" role="button" aria-label="${a.title}"><circle class="ring" cx="${cx}" cy="${cy}" r="14" fill="${c}"/><circle cx="${cx}" cy="${cy}" r="15" fill="${c}" stroke="#0a1120" stroke-width="2"/><svg x="${cx-9}" y="${cy-9}" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#0a1120" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${TYPES[a.type].i}</svg></g>`});
+ return s+'</svg>';
+}
+function vMap(){
+ const fl=S.floor,act=INCIDENTS.filter(i=>i.floor===fl&&isActive(i)&&visible(i));
+ return `<h1>Floor Map</h1><p class="sub">Open incidents and camera status by floor.</p>
+ <div class="filters"><div class="seg" role="group" aria-label="Floor">${FLOORS.map(f=>`<button data-act="floor" data-v="${f.n}" aria-pressed="${fl===f.n}">${f.name}${INCIDENTS.filter(i=>i.floor===f.n&&isActive(i)&&visible(i)).length?' ●':''}</button>`).join('')}</div></div>
+ <div class="two"><div class="panel">${mapSvg(fl)}<div class="legend"><span><i style="background:var(--crit)"></i>Critical</span><span><i style="background:var(--high)"></i>High</span><span><i style="background:var(--med)"></i>Medium</span><span><i style="background:var(--low)"></i>Low</span><span>Squares: cameras (teal online, yellow degraded, red offline)</span><span>Dashed rooms: restricted zones</span></div></div>
+ <div style="display:grid;gap:10px">${act.length?act.sort(byPri).map(feedCard).join(''):'<div class="panel empty">No open incidents on this floor.</div>'}${S.sel&&find(S.sel)&&find(S.sel).floor===fl?detail(find(S.sel)):''}</div></div>`;
+}
+/* ---------- analytics ---------- */
+const DAYS=['Nov 24','Nov 25','Nov 26','Nov 27','Nov 28','Nov 29','Nov 30'];
+const SER=[['Falls',[5,4,6,5,4,7,4],'#5aa9ff'],['Violence',[4,5,3,4,6,5,4],'#ff4d5e'],['Restricted',[2,3,1,2,2,1,1],'#f2cf48'],['Infant',[0,0,1,0,0,0,1],'#c084fc'],['Fire / smoke',[1,0,0,2,0,1,2],'#ff9a3d'],['Other',[3,4,2,3,4,3,2],'#5f7396']];
+function stacked(){
+ const W=640,H=230,bw=50,gap=26,x0=44,y0=190,sc=150/28;let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Alerts per day by type">`;
+ [0,10,20,28].forEach(v=>{const y=y0-v*sc;s+=`<line x1="${x0-6}" x2="${W-10}" y1="${y}" y2="${y}" stroke="#213050"/><text x="${x0-10}" y="${y+4}" text-anchor="end" fill="#8d9db9" font-size="11" font-family="IBM Plex Mono,monospace">${v}</text>`});
+ DAYS.forEach((d,k)=>{let y=y0,tot=0;SER.forEach(se=>{const h=se[1][k]*sc;y-=h;tot+=se[1][k];s+=`<rect x="${x0+k*(bw+gap)}" y="${y}" width="${bw}" height="${h}" fill="${se[2]}"><title>${d} ${se[0]}: ${se[1][k]}</title></rect>`});
+  s+=`<text x="${x0+k*(bw+gap)+bw/2}" y="${y-5}" text-anchor="middle" fill="#e7eef9" font-size="11" font-family="IBM Plex Mono,monospace">${tot}</text><text x="${x0+k*(bw+gap)+bw/2}" y="${y0+18}" text-anchor="middle" fill="#8d9db9" font-size="11">${d}</text>`});
+ return s+'</svg><div class="legend">'+SER.map(se=>`<span><i style="background:${se[2]}"></i>${se[0]}</span>`).join('')+'</div>';
+}
+function trend(){
+ const v=[74,68,71,59,55,52,48],W=640,H=190,x0=44,x1=620,y0=150,y1=20,lo=40,hi=80,X=i=>x0+i*(x1-x0)/6,Y=a=>y0-(a-lo)*(y0-y1)/(hi-lo);
+ let p=v.map((a,i)=>(i?'L':'M')+X(i)+' '+Y(a)).join(' ');
+ let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Mean time to acknowledge fell from 74 to 48 seconds over 7 days">`;
+ [40,60,80].forEach(a=>s+=`<line x1="${x0}" x2="${x1}" y1="${Y(a)}" y2="${Y(a)}" stroke="#213050"/><text x="${x0-8}" y="${Y(a)+4}" text-anchor="end" fill="#8d9db9" font-size="11" font-family="IBM Plex Mono,monospace">${a}s</text>`);
+ s+=`<path d="${p} L${X(6)} ${y0} L${X(0)} ${y0}Z" fill="#2dd4bf" opacity=".12"/><path d="${p}" stroke="#2dd4bf" stroke-width="2.5" fill="none"/>`;
+ v.forEach((a,i)=>{s+=`<circle cx="${X(i)}" cy="${Y(a)}" r="${i===6?5:3}" fill="#2dd4bf"/><text x="${X(i)}" y="${y0+20}" text-anchor="middle" fill="#8d9db9" font-size="11">${DAYS[i].slice(4)}</text>`});
+ return s+`<text x="${X(6)}" y="${Y(48)-10}" text-anchor="end" fill="#e7eef9" font-size="12" font-family="IBM Plex Mono,monospace">48 s</text></svg>`;
+}
+function heat(){
+ const Z=['ER Waiting','Main Entrance','Pharmacy','ICU','Ward B','Behavioral Health','Stairwell B Exit','Staff Pantry'],r=rnd(31),H=['00','03','06','09','12','15','18','21'];
+ const w=[[1,0,1,2,3,3,4,3],[0,0,1,3,3,2,2,1],[0,0,1,2,2,3,1,1],[1,1,2,2,2,2,1,1],[1,1,1,2,2,2,2,1],[2,3,2,1,1,1,1,2],[0,1,0,0,1,1,0,0],[0,0,0,1,1,0,1,0]];
+ let s='<div class="heat" role="img" aria-label="Alert counts by zone and time of day"><div></div>'+H.map(h=>`<div class="h">${h}:00</div>`).join('');
+ Z.forEach((z,i)=>{s+=`<div class="z">${z}</div>`;w[i].forEach(k=>{const v=Math.round(k*(1.5+r()*2.5));s+=`<div class="mono" style="background:rgba(45,212,191,${(v/14).toFixed(2)});color:${v>8?'#04201c':'#e7eef9'}">${v}</div>`})});
+ return s+'</div>';
+}
+function vAnalytics(){
+ const tot=SER.reduce((a,s)=>a+s[1].reduce((x,y)=>x+y,0),0);
+ return `<h1>Analytics</h1><p class="sub">Last 7 days, St. Meridian Medical Center.</p>
+ <div class="kpis">${tile('Alerts, 7 days',tot,'Avg '+(tot/7).toFixed(1)+' per day')}${tile('Mean time to acknowledge','48 s','Down from 74 s on Nov 24')}${tile('Mean time to resolve','9m 20s','Critical: 6m 05s')}${tile('False alarm rate','11.4%','Target under 15%')}${tile('Falls and violence share','66%','Of all alerts this week')}</div>
+ <div class="grid2"><div class="panel"><h2>Alerts per day by type</h2>${stacked()}</div><div class="panel"><h2>Mean time to acknowledge</h2>${trend()}</div></div>
+ <div class="grid2" style="margin-top:12px"><div class="panel"><h2 style="margin-bottom:10px">Where and when · alerts by zone and time of day, last 30 days</h2><div class="heat-wrap">${heat()}</div><p class="muted" style="font-size:12px;margin:8px 0 0">ER Waiting peaks from 12:00 to 21:00. Behavioral Health peaks overnight. Use this to place staff.</p></div>
+ <div class="panel"><h2>Top zones</h2><table class="tbl"><thead><tr><th>Zone</th><th>Alerts, 7 days</th><th>Main type</th><th>Trend</th></tr></thead><tbody>${[['ER Waiting',14,'Violence','up'],['Pharmacy',9,'Restricted','flat'],['Main Entrance',9,'Crowding','down'],['ICU',8,'Falls','flat'],['Ward B',6,'Falls','down']].map(r=>`<tr><td>${r[0]}</td><td class="mono">${r[1]}</td><td>${r[2]}</td><td class="${r[3]==='up'?'bad':r[3]==='down'?'ok':'muted'}">${{up:'Rising',down:'Falling',flat:'Steady'}[r[3]]}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+/* ---------- AI reports ---------- */
+const CANNED={night:{t:'Night shift · 23:00–07:00 (Nov 30)',p:'Sample from previous shift.',n:8,c:1,f:1,top:'Behavioral Health',items:['INC-2029 Wandering, Behavioral Health, 02:14: resident redirected within 2 minutes.','INC-2031 Smoke near Staff Pantry, 05:40: false alarm caused by toaster, no action.','One critical: Fall in Ward B at 03:26, resolved with no injury.']},
+ eve:{t:'Evening shift · 15:00–23:00 (Nov 29)',p:'Sample from yesterday.',n:11,c:2,f:2,top:'ER Waiting',items:['INC-2011 Violence, ER Waiting, 19:48: Security Team A separated parties in 90 seconds.','INC-2015 Restricted-area tailgating at Pharmacy, 21:05: staff re-trained on door etiquette.','Two false alarms from lighting changes at Main Entrance.']}};
+function buildShift(){
+ const k=S.repShift;
+ if(k!=='live'){const c=CANNED[k];return {title:'Shift summary · '+c.t,secs:[{h:'Overview',p:`HospitalSense raised ${c.n} incidents: ${c.c} critical and ${c.f} false alarms. Busiest zone: ${c.top}. All incidents were closed before handover.`},{h:'Notable incidents',ul:c.items},{h:'Recommendations',ul:['Keep an extra officer near '+c.top+' during peak hours.','Review camera angles that triggered the false alarms.']}]}}
+ const L=INCIDENTS.filter(visible),A=L.filter(isActive),cr=L.filter(i=>i.sev==='critical'),fa=L.filter(i=>i.status==='False alarm'),z={};L.forEach(i=>z[i.zone]=(z[i.zone]||0)+1);
+ const mx=Math.max(...Object.values(z)),tops=Object.keys(z).filter(k=>z[k]===mx);
+ const by={};L.forEach(i=>by[TYPES[i.type].l]=(by[TYPES[i.type].l]||0)+1);
+ return {title:'Shift summary · last 3 hours (11:42–14:42)',secs:[
+ {h:'Overview',p:`HospitalSense raised ${L.length} incidents in the last three hours: ${cr.length} critical, ${A.length} still open and ${fa.length} false alarms (${Math.round(fa.length/L.length*100)}%). The busiest zones were ${tops.join(', ')} with ${mx} alerts each.`},
+ {h:'By type',ul:Object.entries(by).sort((a,b)=>b[1]-a[1]).map(e=>`${e[0]}: ${e[1]}`)},
+ {h:'Open now',ul:A.sort(byPri).map(i=>`${i.id} · ${TYPES[i.type].l} · ${i.zone}, ${FLOORS[i.floor].name} · ${i.status} (${age(NOW()-i.ts)} open)`)},
+ {h:'Patterns',ul:[`Falls: ${L.filter(i=>i.type==='fall'&&i.status!=='False alarm').length} confirmed, plus ${L.filter(i=>i.type==='bedexit').length} bed-exit warning caught before a fall.`,`Violence: ${L.filter(i=>i.type==='violence').length} alerts, ${L.filter(i=>i.type==='violence'&&i.lvl<=1).length} stopped at the verbal or threatening stage. ER Waiting and Registration are the hotspots.`,'Both false alarms were low-confidence: a visitor kneeling (fall) and staff horseplay (aggression).']},
+ {h:'Recommendations',ul:['Add a roaming officer to ER Waiting and Registration until 21:00.','Review bedside layout near ICU bed 4, where a fall happened.','Tune the fall rule for seating areas to cut kneeling false alarms.']},
+ {h:'Handover notes',p:'Staff Pantry fire, ICU fall and Stairwell B infant alerts must be closed or handed over with a named owner.'}]};
+}
+function buildInc(){
+ const i=find(S.repInc);const rs=S.resp[i.id]||i.responder||'Not yet assigned';
+ return {title:'Incident report · '+i.id,secs:[
+ {h:'Summary',p:`${TYPES[i.type].l} incident at ${i.zone}, ${FLOORS[i.floor].name}, detected at ${fmt(i.ts)}. ${i.title}. Severity ${i.sev}. Current status: ${i.status}.`},
+ {h:'Detection',p:`${i.reason} Confidence ${i.conf}%. Camera ${i.cam}. Detection uses pose and behavior only, with no facial recognition and no patient identifiers.`},
+ {h:'Timeline',ul:i.tl.slice().sort((a,b)=>a.ts-b.ts).map(e=>`${fmt(e.ts)} · ${e.who}: ${e.txt}`)},
+ {h:'Response',p:`Responder: ${rs}. Notifications sent through: ${i.notified.join(', ')}.`},
+ {h:'Outcome',p:isActive(i)?'Incident is still open. This report is a working draft.':`Closed as "${i.status}".`},
+ {h:'Evidence',ul:[`Event clip, 15 s (${i.id}-clip-01), retained 90 days by policy.`,'3 key frames: −5 s, event, +10 s.','Audit trail of everyone who viewed the clip.']},
+ {h:'Contributing factors and follow-up',ul:{fall:['Check bedside call-light reachability.','Review staffing around 14:30.'],violence:['Review ER Waiting capacity and queue length.','Debrief staff on de-escalation.'],restricted:['Verify access list.','Remind staff not to hold doors.'],infant:['Review Code Pink drill timing.','Confirm exit door alarm response.'],fire:['Facilities inspection.','Confirm suppression system status.']}[i.type]||['Review rule sensitivity for this zone.','No further action needed if closed.']}]};
+}
+function vReports(){
+ const gen=S.rep,sh=S.repKind==='shift';
+ return `<h1>AI Reports</h1><p class="sub">Drafts written from incident data. A person reviews before anything is filed.</p>
+ <div class="filters"><div class="seg" role="group" aria-label="Report type"><button data-act="rk" data-v="shift" aria-pressed="${sh}">Shift summary</button><button data-act="rk" data-v="inc" aria-pressed="${!sh}">Incident report</button></div>
+ ${sh?`<select class="sel" data-chg="repShift" aria-label="Shift"><option value="live"${S.repShift==='live'?' selected':''}>Current shift, last 3 hours</option><option value="night"${S.repShift==='night'?' selected':''}>Night shift, 23:00–07:00</option><option value="eve"${S.repShift==='eve'?' selected':''}>Yesterday, evening shift</option></select>`
+ :`<select class="sel" data-chg="repInc" aria-label="Incident">${INCIDENTS.filter(visible).sort((a,b)=>b.ts-a.ts).map(i=>`<option value="${i.id}"${S.repInc===i.id?' selected':''}>${i.id} · ${TYPES[i.type].l} · ${i.zone}</option>`).join('')}</select>`}
+ <button class="btn pri" data-act="gen">${gen?'Regenerate':'Generate with AI'}</button>${gen&&gen!=='busy'&&S.repShown>=gen.secs.length?'<button class="btn" data-act="copy">Copy text</button>':''}</div>
+ <div class="panel rep">${gen===null?`<div class="spin">Choose a report and select Generate.</div>`:gen==='busy'?`<div class="spin">Reading incidents and writing the draft…</div>`:`<div class="muted mono" style="font-size:12px">Generated ${fmt(NOW())} by HospitalSense AI</div><h1 style="margin-top:6px">${gen.title}</h1><div class="draft">Draft. Needs review by a security manager before filing.</div>${gen.secs.slice(0,S.repShown).map(s=>`<h3>${s.h}</h3>${s.p?`<p>${s.p}</p>`:''}${s.ul?`<ul>${s.ul.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}`).join('')}`}</div>`;
+}
+/* ---------- rules ---------- */
+function vRules(){
+ const ed=S.role==='admin';
+ return `<h1>Detection Rules</h1><p class="sub">${ed?'Tune what the AI looks for, where, and who is told.':'View only. Risk & Compliance edits rules.'}</p>
+ <div class="panel tscroll" style="padding:0"><table class="tbl"><thead><tr><th>On</th><th>Rule</th><th>Sensitivity</th><th>Zones</th><th>Schedule</th><th>Notify</th><th>Escalate after</th></tr></thead><tbody>
+ ${S.rules.map((r,k)=>`<tr><td><button class="sw" role="switch" aria-checked="${r.on}" aria-label="${r.n}" data-act="rule" data-k="${k}" ${ed?'':'disabled'}></button></td><td><div class="row" style="gap:8px;flex-wrap:nowrap">${typeIc(r.t)}<span>${r.n}</span></div></td>
+ <td><div class="row" style="gap:8px;flex-wrap:nowrap"><input type="range" min="10" max="100" value="${r.s}" data-chg="sens" data-k="${k}" aria-label="Sensitivity" ${ed?'':'disabled'}><span class="mono">${r.s}</span></div></td><td class="muted">${r.z}</td><td class="mono">${r.sch}</td>
+ <td><div class="row" style="gap:4px">${CHANNELS.map(c=>`<button class="chip" data-act="chan" data-k="${k}" data-c="${c}" aria-pressed="${r.ch.includes(c)||(c==='Push'&&r.ch.includes('Push'))}" ${ed?'':'disabled'}>${c}</button>`).join('')}</div></td><td class="mono">${r.esc?r.esc+' min':'Immediate'}</td></tr>`).join('')}</tbody></table></div>
+ <p class="muted" style="font-size:12px">Higher sensitivity catches more events and raises the false alarm rate. Changes are written to the audit log.</p>`;
+}
+/* ---------- compliance ---------- */
+function vCompliance(){
+ const M=[['View live alerts','Y','Y','Y','Y'],['Watch incident clips','Y','Unit only','Y','Audit only'],['Dispatch and resolve','Y','Acknowledge','Y','N'],['Change detection rules','N','N','Request','Y'],['Export evidence','Y','N','Y','Y'],['View audit log','N','N','Y','Y']];
+ return `<h1>Privacy & Audit</h1><p class="sub">Privacy-by-design controls for a US (HIPAA) hospital deployment. Retention periods are configurable per hospital policy.</p>
+ <div class="grid2"><div class="panel"><h2>Privacy controls</h2><div class="row" style="justify-content:space-between;margin:12px 0"><div><b>Blur scene backgrounds in clips</b><div class="muted" style="font-size:12px">People appear as anonymous skeletons. Rooms, screens and documents stay blurred.</div></div><button class="sw" role="switch" aria-checked="${S.privacy}" aria-label="Privacy mode" data-act="priv" ${S.role==='admin'?'':'disabled'}></button></div>
+ <table class="tbl"><tbody><tr><td>Facial recognition</td><td class="ok">Not used</td></tr><tr><td>Analysis type</td><td>Pose and behavior only</td></tr><tr><td>Continuous video storage</td><td>None, incident clips only</td></tr><tr><td>Incident clip retention</td><td class="mono">90 days (configurable)</td></tr><tr><td>Audit log retention</td><td class="mono">6 years</td></tr><tr><td>Reports</td><td>No patient identifiers</td></tr></tbody></table></div>
+ <div class="panel tscroll"><h2 style="margin-bottom:8px">Who can do what</h2><table class="tbl"><thead><tr><th></th><th>Operator</th><th>Nurse</th><th>Manager</th><th>Compliance</th></tr></thead><tbody>${M.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td class="${v==='Y'?'ok':v==='N'?'muted':'warn'}">${v==='Y'?'Yes':v==='N'?'No':v}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+ <div class="panel tscroll" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h2>Audit log</h2><button class="btn sm" data-act="toast" data-m="Audit log exported as CSV (7 entries).">Export CSV</button></div><table class="tbl"><thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Object</th></tr></thead><tbody>${AUDIT.slice().sort((a,b)=>b.ts-a.ts).map(a=>`<tr><td class="mono">${fmt(a.ts)}</td><td>${a.user}</td><td class="muted">${a.role}</td><td>${a.act}</td><td class="mono">${a.obj}</td></tr>`).join('')}</tbody></table></div>`;
+}
+/* ---------- health ---------- */
+function vHealth(){
+ const f=S.camF,L=CAMS.filter(c=>f==='all'||c.status===f),n=s=>CAMS.filter(c=>c.status===s).length;
+ const nodes=[['EDGE-01',38,52,'Ground'],['EDGE-02',44,61,'Level 1'],['EDGE-03',41,57,'Level 2'],['EDGE-04',47,66,'Level 3']];
+ return `<h1>System Health</h1><p class="sub">Cameras, edge AI nodes and detection engines.</p>
+ <div class="kpis">${tile('Cameras online',n('online')+' / '+CAMS.length,'')}${tile('Degraded',n('degraded'),'Low frame rate')}${tile('Offline',n('offline'),'Needs a technician','crit')}${tile('Edge nodes','4 / 4','Healthy')}${tile('Avg alert latency','1.4 s','Camera to console')}</div>
+ <div class="grid2" style="margin-bottom:12px">${nodes.map(x=>`<div class="panel node"><b>${x[0]} <span class="muted">· ${x[3]}</span></b><span class="muted" style="font-size:12px">GPU ${x[1]}%</span><div class="meter"><i style="width:${x[1]}%"></i></div><span class="muted" style="font-size:12px">Memory ${x[2]}%</span><div class="meter"><i style="width:${x[2]}%"></i></div><span class="muted" style="font-size:12px">Engines: fall, aggression, fire and smoke, zone access, infant guard</span></div>`).join('')}</div>
+ <div class="filters"><div class="seg" role="group" aria-label="Camera status">${['all','online','degraded','offline'].map(s=>`<button data-act="camf" data-v="${s}" aria-pressed="${f===s}">${s[0].toUpperCase()+s.slice(1)}</button>`).join('')}</div></div>
+ <div class="panel tscroll" style="padding:0"><table class="tbl"><thead><tr><th>Camera</th><th>Location</th><th>Floor</th><th>Status</th><th>FPS</th><th>Latency</th><th>Edge node</th></tr></thead><tbody>${L.map(c=>`<tr><td class="mono">${c.id}</td><td>${c.zone}</td><td>${FLOORS[c.floor].name}</td><td class="${c.status==='online'?'ok':c.status==='degraded'?'warn':'bad'}">${c.status}</td><td class="mono">${c.fps}</td><td class="mono">${c.status==='offline'?'—':c.lat+' ms'}</td><td class="mono">${c.node}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- operations ---------- */
+const OPSTABS=[['crowd','Crowd and wait times'],['equip','Equipment'],['clean','Cleaning'],['ot','OT turnover'],['vis','Visitors and parking']];
+const barRow=(l,v,max,warn,txt)=>`<tr><td>${l}</td><td style="width:42%"><div class="meter"><i style="width:${Math.min(100,v/max*100)}%;background:${v>max?'var(--crit)':v/max>warn?'var(--med)':'var(--accent)'}"></i></div></td><td class="mono">${txt}</td></tr>`;
+function vOps(){
+ const t=S.opsTab||'crowd';let b='';
+ if(t==='crowd'){const f=[3,4,5,6,8,9,7,6,4,3];
+  b=`<div class="kpis">${tile('ER waiting now','24 / 30','Estimated wait 47 min')}${tile('Over limit','1 zone','Main Entrance 22 / 15','crit')}${tile('Peak expected','18:00','11 arrivals per hour')}</div><div class="grid2"><div class="panel"><h2>Occupancy vs limit</h2><table class="tbl"><tbody>${barRow('ER Waiting',24,30,.7,'24 / 30')}${barRow('Main Entrance',22,15,.7,'22 / 15')}${barRow('Registration',9,20,.7,'9 / 20')}${barRow('Radiology',6,12,.7,'6 / 12')}${barRow('Pharmacy queue',7,10,.7,'7 / 10')}</tbody></table></div>
+  <div class="panel"><h2>ER arrivals forecast, next 10 hours</h2><svg viewBox="0 0 400 170" style="width:100%;height:auto" role="img" aria-label="Forecast ER arrivals per hour">${f.map((v,k)=>`<rect x="${14+k*38}" y="${140-v*13}" width="28" height="${v*13}" rx="3" fill="${v>=8?'#ff9a3d':'#2dd4bf'}"/><text x="${28+k*38}" y="${134-v*13}" text-anchor="middle" fill="#e7eef9" font-size="11" font-family="IBM Plex Mono,monospace">${v}</text><text x="${28+k*38}" y="158" text-anchor="middle" fill="#8d9db9" font-size="10">${15+k}:00</text>`).join('')}</svg><p class="muted" style="font-size:12px;margin:6px 0 0">Orange hours are expected to need an extra officer and open overflow seating.</p></div></div>`}
+ if(t==='equip'){const rows=[['Wheelchair','WC-014','ER Waiting','In use','2 min ago'],['Wheelchair','WC-007','Main Entrance','Available','Now'],['Stretcher','ST-021','Ambulance Bay','In use','Now'],['IV pump','IP-118','Ward B','In use','4 min ago'],['IV pump','IP-122','Not seen','Missing','2 h 10 m ago'],['Wheelchair','WC-003','Not seen','Missing','3 h 05 m ago'],['Stretcher','ST-009','Radiology','Available','12 min ago']];
+  b=`<div class="kpis">${tile('Wheelchairs free in ER','2 / 10','Restock needed','crit')}${tile('Stretchers free','4 / 12','Normal')}${tile('Not seen over 2 h','3','Check last-seen zones')}</div><div class="panel tscroll" style="padding:0"><table class="tbl"><thead><tr><th>Item</th><th>ID</th><th>Last location</th><th>Status</th><th>Last seen</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td class="mono">${r[1]}</td><td>${r[2]}</td><td class="${r[3]==='Missing'?'bad':r[3]==='Available'?'ok':''}">${r[3]}</td><td class="mono">${r[4]}</td></tr>`).join('')}</tbody></table></div>`}
+ if(t==='clean'){const rows=[['Ward A · Bed 3','Discharged 13:05','Verified','12 min on site'],['ICU · Bay 2','Discharged 13:40','Verified','18 min on site'],['ER · Room 5','Discharged 14:10','In progress','Started 14:25'],['Ward B · Bed 6','Discharged 12:20','Overdue','No cleaner seen'],['Recovery · Bay 1','Discharged 13:55','Overdue','No cleaner seen'],['OT-2','Case ended 14:00','In progress','Started 14:18']];
+  b=`<div class="kpis">${tile('Average turnover','31 min','Target 30')}${tile('Overdue rooms','2','Over 60 min since discharge','crit')}${tile('Verified today','26','By camera presence and wipe motion')}</div><div class="panel tscroll" style="padding:0"><table class="tbl"><thead><tr><th>Room</th><th>Event</th><th>Cleaning status</th><th>Evidence</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td class="muted">${r[1]}</td><td class="${r[2]==='Verified'?'ok':r[2]==='Overdue'?'bad':'warn'}">${r[2]}</td><td class="muted">${r[3]}</td></tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px">Verification uses presence time and motion only. It does not identify the cleaner.</p>`}
+ if(t==='ot'){const rows=[['OT-1','In surgery','—','Case 2 starts 15:30',0],['OT-2','Cleaning','Turnover 18 of 30 min','Next case 14:50',60],['OT-3','Room ready','Turnover 26 min','Next case 14:45',100],['OT-4','Setup','Turnover 34 of 30 min','Next case 14:55',100]];
+  b=`<div class="kpis">${tile('Average turnover','29 min','Target 30')}${tile('Rooms ready','1 / 4','')}${tile('Over target today','2 cases','Longest 41 min')}</div><div class="grid2">${rows.map(r=>`<div class="panel node"><b>${r[0]} <span class="muted">· ${r[1]}</span></b><span class="muted" style="font-size:12px">${r[2]}</span><div class="meter"><i style="width:${r[4]}%"></i></div><span class="muted" style="font-size:12px">${r[3]}</span></div>`).join('')}</div>`}
+ if(t==='vis'){b=`<div class="kpis">${tile('Visitors in building','214','Limit 400')}${tile('After-hours entries','0','Visiting ends 20:00')}${tile('Vehicles idling at bay','1','14 min, Ambulance Bay','crit')}</div><div class="panel"><h2>Parking occupancy</h2><table class="tbl"><tbody>${barRow('Visitor lot A',182,200,.85,'182 / 200')}${barRow('Staff lot B',240,260,.85,'240 / 260')}${barRow('ER short-stay',9,12,.7,'9 / 12')}${barRow('Ambulance Bay',3,4,.7,'3 / 4')}</tbody></table></div>`}
+ return `<h1>Operations</h1><p class="sub">Camera-based counts and tracking that keep the hospital running.</p><div class="filters"><div class="seg" role="group" aria-label="Operations area">${OPSTABS.map(x=>`<button data-act="opst" data-v="${x[0]}" aria-pressed="${t===x[0]}">${x[1]}</button>`).join('')}</div></div>${b}`;
+}
+/* ---------- shell + events ---------- */
+const app=document.getElementById('app');
+const VIEWS={command:vCommand,incidents:vIncidents,map:vMap,analytics:vAnalytics,reports:vReports,rules:vRules,ops:vOps,compliance:vCompliance,health:vHealth};
+function shell(){
+ const R=ROLES[S.role],open=INCIDENTS.filter(visible).filter(isActive).length;
+ const nav=R.nav.map(k=>`<button data-act="nav" data-v="${k}" ${S.view===k?'aria-current="page"':''}><span>${k==='command'&&S.role==='nurse'?'Unit Alerts':NAV[k]}</span>${(k==='command'||k==='incidents')&&open?`<span class="cnt">${open}</span>`:''}</button>`).join('');
+ return `<header class="top"><div class="brand"><span class="mialo">Mialo<b>.AI</b></span><span class="prod">HospitalSense</span></div><span class="site">St. Meridian Medical Center</span><span class="demo">DEMO ENVIRONMENT</span><span class="spacer"></span>
+ <span class="viewas">View as</span><select class="sel" data-chg="role" aria-label="View as role">${Object.keys(ROLES).map(k=>`<option value="${k}"${S.role===k?' selected':''}>${ROLES[k].name}</option>`).join('')}</select><span class="clock" id="clk">${fmt(NOW())}</span><span class="av" title="${R.user}">${R.ini}</span></header>
+ <nav class="nav" aria-label="Main">${nav}<div class="who">Signed in as<br><b style="color:var(--text)">${R.user}</b><br>${R.name}</div></nav>
+ <main class="main">${VIEWS[S.view]()}</main>${S.modal?`<div class="overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="${S.modal.t}"><h1>${S.modal.t}</h1><p>${S.modal.b}</p><div class="acts"><button class="btn danger" data-act="mconfirm">${S.modal.ok}</button><button class="btn" data-act="mcancel">Cancel</button></div></div></div>`:''}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:''}`;
+}
+let focusQ=false;
+function render(){const sc=document.querySelector('.main');const st=sc?sc.scrollTop:0;const ln=document.querySelector('.md>.list');const ls=ln?ln.scrollTop:0;
+ document.body.dataset.privacy=S.privacy?'on':'off';app.innerHTML=shell();
+ const m=document.querySelector('.main');if(m)m.scrollTop=S.top?0:st;if(S.top){const l=document.querySelector('.md>.list');if(l)l.scrollTop=0;S.top=false;return}const l2=document.querySelector('.md>.list');if(l2)l2.scrollTop=ls;
+ if(focusQ){const q=document.getElementById('q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}}
+let toastT;const toast=m=>{S.toast=m;clearTimeout(toastT);toastT=setTimeout(()=>{S.toast='';render()},2400);render()};
+const log=(act,obj)=>AUDIT.push({ts:NOW(),user:ROLES[S.role].user,role:ROLES[S.role].name,act,obj});
+function addTl(i,txt){i.tl.push({ts:NOW(),who:ROLES[S.role].user,txt})}
+function doAct(a,id){const i=find(id);if(!i)return;const r=S.resp[id]||DEF_RESP[i.type];
+ if(a==='ack'){i.status='Acknowledged';addTl(i,'Acknowledged.');log('Acknowledged incident',id)}
+ if(a==='dispatch'){i.status='Dispatched';i.responder=r;addTl(i,'Dispatched '+r+'.');log('Dispatched '+r,id)}
+ if(a==='escalate'){i.sev='critical';addTl(i,'Escalated to critical. Manager notified.');log('Escalated incident',id)}
+ if(a==='resolve'){i.status='Resolved';addTl(i,'Marked resolved.');log('Resolved incident',id)}
+ if(a==='false'){i.status='False alarm';addTl(i,'Marked as false alarm. Feedback sent to AI tuning queue.');log('Marked false alarm',id)}
+ if(a==='reopen'){i.status='Acknowledged';addTl(i,'Reopened.');log('Reopened incident',id)}
+ render()}
+let playT;
+function genReport(){S.rep='busy';S.repShown=0;render();setTimeout(()=>{S.rep=S.repKind==='shift'?buildShift():buildInc();S.repShown=0;render();const step=()=>{if(S.rep&&S.rep!=='busy'&&S.repShown<S.rep.secs.length){S.repShown++;render();setTimeout(step,420)}};step()},900)}
+function repText(){const g=S.rep;return g.title+'\nDRAFT - needs human review\n\n'+g.secs.map(s=>s.h+'\n'+(s.p||'')+(s.ul?s.ul.map(x=>'- '+x).join('\n'):'')).join('\n\n')}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const a=t.dataset.act,d=t.dataset;focusQ=false;
+ if(a==='nav'){S.view=d.v;S.top=true;S.type='';S.q='';render()}
+ else if(a==='pick'){S.sel=d.id;S.frame=1;render()}
+ else if(['ack','dispatch','escalate','resolve','false','reopen'].includes(a))doAct(a,d.id);
+ else if(a==='opst'){S.opsTab=d.v;render()}
+ else if(a==='qt'){S.type=d.v;render()}
+ else if(a==='chk'){const i=find(d.id);i.chk[+d.n]=!i.chk[+d.n];log('Updated post-fall checklist',d.id);render()}
+ else if(a==='feed'){S.feed=d.v;render()}
+ else if(a==='stf'){S.stF=d.v;render()}
+ else if(a==='floor'){S.floor=+d.v;render()}
+ else if(a==='frame'){S.frame=+d.n;render()}
+ else if(a==='play'){clearInterval(playT);S.frame=0;render();playT=setInterval(()=>{S.frame++;render();if(S.frame>=2)clearInterval(playT)},900)}
+ else if(a==='evidence'){log('Exported evidence package',d.id);toast('Evidence package '+d.id+' ready: 15 s clip, 3 key frames, timeline and access log.')}
+ else if(a==='tomap'){const i=find(d.id);S.floor=i.floor;S.sel=i.id;S.view=ROLES[S.role].nav.includes('map')?'map':S.view;render()}
+ else if(a==='toreport'){S.repKind='inc';S.repInc=d.id;S.rep=null;if(ROLES[S.role].nav.includes('reports')){S.view='reports';render();genReport()}else toast('Reports are available to managers and compliance.')}
+ else if(a==='code'){const c=d.c.split('|');S.modal={t:'Activate '+c[0]+'?',b:c[1]+'. This pages the overhead system, alerts the response team on every channel and, for Lockdown, secures controlled doors. Every activation is logged.',ok:'Activate '+c[0],c:c[0]};render()}
+ else if(a==='mconfirm'){log('Activated '+S.modal.c,'Facility');const c=S.modal.c;S.modal=null;toast(c+' activated. Response team notified.')}
+ else if(a==='mcancel'){S.modal=null;render()}
+ else if(a==='rk'){S.repKind=d.v;S.rep=null;render()}
+ else if(a==='gen')genReport();
+ else if(a==='copy'){const tx=repText();try{navigator.clipboard.writeText(tx).then(()=>toast('Copied to clipboard.'),()=>toast('Copy was blocked. Select the text to copy it.'))}catch(x){toast('Copy was blocked. Select the text to copy it.')}}
+ else if(a==='rule'){const r=S.rules[+d.k];r.on=!r.on;log((r.on?'Enabled':'Disabled')+' rule',r.n);render()}
+ else if(a==='chan'){const r=S.rules[+d.k],i=r.ch.indexOf(d.c);if(i<0)r.ch.push(d.c);else r.ch.splice(i,1);log('Changed notification channels',r.n);render()}
+ else if(a==='priv'){S.privacy=!S.privacy;log('Changed privacy mode',S.privacy?'On':'Off');render()}
+ else if(a==='camf'){S.camF=d.v;render()}
+ else if(a==='toast')toast(d.m);
+});
+document.addEventListener('change',e=>{const t=e.target.closest('[data-chg]');if(!t)return;const a=t.dataset.chg,v=t.value;
+ if(a==='role'){S.role=v;S.top=true;S.view=ROLES[v].home;S.type='';S.q='';S.rep=null;const vis=INCIDENTS.filter(visible).filter(i=>v!=='nurse'||i.floor===2).sort(byPri)[0];S.sel=vis?vis.id:null;if(v==='nurse'&&S.floor!==2)S.floor=2}
+ if(a==='type')S.type=v;if(a==='resp')S.resp[t.dataset.id]=v;if(a==='repShift'){S.repShift=v;S.rep=null}if(a==='repInc'){S.repInc=v;S.rep=null}
+ if(a==='sens'){const r=S.rules[+t.dataset.k];r.s=+v;log('Changed rule sensitivity',r.n)}
+ render()});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.inp==='q'){S.q=t.value;focusQ=true;render()}});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('pin')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+setInterval(()=>{const c=document.getElementById('clk');if(c)c.textContent=fmt(NOW());document.querySelectorAll('[data-since]').forEach(n=>n.textContent=age(NOW()-(+n.dataset.since)))},1000);
+render();
+</script>
+</body>
+</html>
