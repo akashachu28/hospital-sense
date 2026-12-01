@@ -186,8 +186,6 @@ function Person({ x, gy, s = 1.5, pose = "stand", ang = 0, col = "#7cf5e3" }: { 
 export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: number }) {
   const f = frame;
   const conf = inc.confidence ?? 90;
-  const sevc = { critical: "#ff4d5e", high: "#ff9a3d", medium: "#f2cf48", low: "#5aa9ff" }[inc.severity];
-  const col = f === 0 ? "#2dd4bf" : sevc;
   const dark = type === "wandering" || type === "bedexit";
   const lab = (s: string) => (f === 0 ? "TRACKING" : s);
   const pick = <T,>(a: T[]) => a[f];
@@ -195,77 +193,33 @@ export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: nu
   let box = [0, 0, 0, 0], label = "";
   const mono = { fontFamily: "ui-monospace, Menlo, monospace" };
 
-  const PHOTOS: Partial<Record<IncType, string>> = {
-    fall:     "/images/ICU Fall Detection Surveillance View.png",
-    bedexit:  "/images/ICU Fall Detection Surveillance View.png",
-    violence: "/images/ICU Surveillance_ Staff Intervene in Altercation.png",
-    tamper:   "/images/ICU Camera Blocked Alert.png",
-    fire:     "/images/CCTV Smoke Detection in ICU Ward.png",
-    infant:   "/images/CCTV Hospital Exit with Infant Escort.png",
+  // All incident types mapped to real CCTV photos.
+  const PHOTOS: Record<IncType, string> = {
+    fall:       "/images/ICU Fall Detection Surveillance View.png",
+    bedexit:    "/images/ICU Fall Detection Surveillance View.png",
+    violence:   "/images/ICU Surveillance_ Staff Intervene in Altercation.png",
+    tamper:     "/images/ICU Camera Blocked Alert.png",
+    fire:       "/images/CCTV Smoke Detection in ICU Ward.png",
+    infant:     "/images/CCTV Hospital Exit with Infant Escort.png",
+    duress:     "/images/Duress Alert at the Ambulance Bay-1.png",
+    wandering:  "/images/Ward Boundary Crossing Alert.png",
+    crowd:      "/images/Cafeteria CCTV Shoving Alert.png",
+    restricted: "/images/CCTV Alert at the Ambulance Bay-2.png",
+    object:     "/images/Cafeteria CCTV Shoving Alert.png",
   };
   const photo = PHOTOS[type];
 
-  if (type === "fall" || type === "bedexit") {
-    if (!photo) bg = (<><rect x={60} y={238} width={190} height={46} rx={4} fill="#25374f" /><rect x={60} y={238} width={44} height={26} rx={4} fill="#32486a" /><path d="M330 90V300" stroke="#3a4f6e" strokeWidth={3} /><circle cx={330} cy={90} r={6} fill="#3a4f6e" /></>);
-    if (type === "fall") {
-      if (!photo) fg = <Person x={f === 2 ? 275 : 330} gy={320} s={1.7} ang={pick([0, 42, 90])} />;
-      box = pick([[285, 140, 80, 185], [255, 200, 150, 125], [262, 282, 190, 48]]); label = lab(`FALL · ${conf}%`);
-    } else {
-      if (!photo) fg = f === 0 ? <Person x={70} gy={262} s={1.3} ang={90} /> : f === 1 ? <Person x={255} gy={288} s={1.5} ang={28} /> : <Person x={270} gy={320} s={1.7} />;
-      box = pick([[60, 225, 190, 64], [205, 170, 90, 125], [225, 140, 90, 185]]); label = lab(`BED EXIT · ${conf}%`);
-    }
-  }
-  if (type === "violence") {
-    if (!photo) { bg = (<><rect x={40} y={250} width={150} height={14} fill="#25374f" /><rect x={460} y={250} width={150} height={14} fill="#25374f" /></>); fg = (<><Person x={260} gy={322} s={1.6} pose={f === 0 ? "stand" : "up"} /><Person x={f === 2 ? 385 : 350} gy={322} s={1.6} ang={pick([0, 12, 72])} /></>); }
-    box = pick([[225, 150, 170, 180], [215, 150, 210, 180], [215, 150, 250, 185]]); label = lab(`AGGRESSION · ${conf}%`);
-  }
-  if (type === "restricted") {
-    bg = (<><rect x={430} y={100} width={100} height={205} fill="#0b1018" stroke="#3a4f6e" strokeWidth={3} /><rect x={438} y={108} width={84} height={190} fill="#16222f" /><polygon points="410,305 560,305 610,355 360,355" fill="#ff4d5e" opacity={0.22} /><text x={486} y={95} fill="#ff9a9a" fontSize={11} textAnchor="middle" style={mono}>RESTRICTED</text></>);
-    const x1 = pick([150, 380, 478]), x2 = pick([90, 330, 452]);
-    fg = (<><Person x={x2} gy={325} s={1.45} pose="walk" /><Person x={x1} gy={325} s={1.5} pose="walk" /></>);
-    box = [x2 - 30, 160, x1 - x2 + 90, 175]; label = lab(`2 ENTRIES / 1 ACCESS · ${conf}%`);
-  }
-  if (type === "infant") {
-    if (!photo) { bg = (<><rect x={500} y={95} width={100} height={210} fill="#0b1018" stroke="#3a4f6e" strokeWidth={3} /><rect x={520} y={70} width={60} height={18} fill="#0d5a3a" /><text x={550} y={83} fill="#7dffb8" fontSize={12} textAnchor="middle" style={mono}>EXIT</text><path d="M440 215V360" stroke="#ff4d5e" strokeWidth={2} strokeDasharray="6 5" /><text x={440} y={205} fill="#ff9a9a" fontSize={10} textAnchor="middle" style={mono}>EXIT PERIMETER</text></>); const x = pick([110, 290, 415]); fg = (<><Person x={x} gy={325} s={1.55} pose="carry" /><ellipse cx={x + 50} cy={243} rx={15} ry={10} fill="#e9dcff" opacity={0.9} transform={`rotate(-18 ${x + 50} 243)`} /></>); }
-    box = [pick([80, 260, 385]), 150, 115, 185]; label = lab(`INFANT NEAR EXIT · ${conf}%`);
-  }
-  if (type === "fire") {
-    const g = pick([0.5, 1, 1.7]), sm = pick([0.18, 0.32, 0.5]);
-    if (!photo) { bg = (<><rect x={300} y={250} width={280} height={22} fill="#2a3b55" /><rect x={300} y={272} width={280} height={88} fill="#1b2a40" /></>); fg = (<><ellipse cx={430} cy={200 - f * 40} rx={50 + f * 40} ry={34 + f * 28} fill="#8896a8" opacity={sm} /><ellipse cx={450} cy={150 - f * 30} rx={40 + f * 38} ry={26 + f * 22} fill="#8896a8" opacity={sm * 0.8} /><g transform={`translate(430,250) scale(${g})`}><path d="M0 0C-26-4-30-34-12-52-12-36 0-34 2-62 16-40 34-24 24-6 20 0 10 2 0 0z" fill="#ff7a1a" /><path d="M0 0C-12-3-14-20-4-32-2-22 4-20 6-34 14-22 20-12 12-2 8 1 4 2 0 0z" fill="#ffd34a" /></g><Person x={120} gy={325} s={1.5} pose="walk" /></>); }
-    box = [395 - 14 * g, 250 - 80 * g, 70 + 28 * g, 90 * g]; label = lab(`FLAME · ${conf}%`);
-  }
-  if (type === "wandering") {
-    bg = (<><rect x={520} y={100} width={90} height={205} fill="#05090f" stroke="#2f4260" strokeWidth={3} /><path d="M455 120V350" stroke="#2dd4bf" strokeWidth={2} strokeDasharray="7 6" /><text x={455} y={112} fill="#6ee7d6" fontSize={10} textAnchor="middle" style={mono}>WARD BOUNDARY</text></>);
-    const x = pick([110, 270, 430]);
-    fg = <Person x={x} gy={325} s={1.5} pose="walk" />; box = [x - 30, 160, 95, 175]; label = lab(`WANDERING · ${conf}%`);
-  }
-  if (type === "crowd") {
-    const rng = (s: number): [number, number] => { const n = (s * 16807) % 2147483647; return [n, (n - 1) / 2147483646]; };
-    const n = pick([8, 14, 22]);
-    bg = <rect x={120} y={215} width={400} height={140} fill="none" stroke="#5aa9ff" strokeDasharray="6 5" />;
-    const people = Array.from({ length: n }, (_, k) => {
-      const [s1, px0] = rng(11 + k * 3); const px = 140 + px0 * 360;
-      const [s2, py0] = rng(s1 + 1);     const py = 255 + py0 * 95;
-      const [,    sc0] = rng(s2 + 1);     const sc = 0.5 + sc0 * 0.15;
-      return <Person key={k} x={px} gy={py} s={sc} />;
-    });
-    fg = <>{people}</>;
-    box = [120, 215, 400, 140]; label = lab(`OCCUPANCY ${n} / LIMIT 15`);
-  }
-  if (type === "duress") {
-    bg = (<><rect x={60} y={250} width={170} height={14} fill="#25374f" /><rect x={480} y={120} width={100} height={185} fill="#0b1018" stroke="#3a4f6e" strokeWidth={3} /></>);
-    fg = (<><Person x={280} gy={325} s={1.6} pose="up" /><Person x={f === 0 ? 460 : 370} gy={325} s={1.6} pose="walk" col="#ffb4bd" /></>);
-    box = [250, 150, 230, 180]; label = lab(`DURESS SIGNAL · ${conf}%`);
-  }
-  if (type === "tamper") {
-    if (!photo) fg = (<><rect width={640} height={360} fill="#05080d" opacity={pick([0.2, 0.7, 0.95])} />{f < 2 && <Person x={300} gy={325} s={1.5} pose="walk" />}</>);
-    box = [20, 50, 600, 290]; label = lab(`VIEW BLOCKED · ${pick([8, 65, 92])}%`);
-  }
-  if (type === "object") {
-    bg = (<><rect x={260} y={305} width={62} height={38} rx={4} fill="#4a3a28" stroke="#b08a52" /><path d="M276 305v-8h30v8" stroke="#b08a52" fill="none" /></>);
-    fg = <Person x={pick([330, 430, 560])} gy={325} s={1.4} pose="walk" />;
-    box = [255, 296, 75, 52]; label = lab(`UNATTENDED · ${f === 2 ? "5 MIN" : "WATCHING"}`);
-  }
+  if (type === "fall")       { box = pick([[285, 140, 80, 185], [255, 200, 150, 125], [262, 282, 190, 48]]); label = lab(`FALL · ${conf}%`); }
+  if (type === "bedexit")    { box = pick([[60, 225, 190, 64], [205, 170, 90, 125], [225, 140, 90, 185]]); label = lab(`BED EXIT · ${conf}%`); }
+  if (type === "violence")   { box = pick([[225, 150, 170, 180], [215, 150, 210, 180], [215, 150, 250, 185]]); label = lab(`AGGRESSION · ${conf}%`); }
+  if (type === "restricted") { const x1 = pick([150, 380, 478]), x2 = pick([90, 330, 452]); box = [x2 - 30, 160, x1 - x2 + 90, 175]; label = lab(`2 ENTRIES · ${conf}%`); if (!photo) { bg = (<><rect x={430} y={100} width={100} height={205} fill="#0b1018" stroke="#3a4f6e" strokeWidth={3} /><rect x={438} y={108} width={84} height={190} fill="#16222f" /><polygon points="410,305 560,305 610,355 360,355" fill="#ff4d5e" opacity={0.22} /></>); fg = (<><Person x={x2} gy={325} s={1.45} pose="walk" /><Person x={x1} gy={325} s={1.5} pose="walk" /></>); } }
+  if (type === "infant")     { box = [pick([80, 260, 385]), 150, 115, 185]; label = lab(`INFANT NEAR EXIT · ${conf}%`); }
+  if (type === "fire")       { const g = pick([0.5, 1, 1.7]); box = [395 - 14 * g, 250 - 80 * g, 70 + 28 * g, 90 * g]; label = lab(`FLAME · ${conf}%`); }
+  if (type === "wandering")  { const x = pick([110, 270, 430]); box = [x - 30, 160, 95, 175]; label = lab(`WANDERING · ${conf}%`); }
+  if (type === "crowd")      { box = [120, 215, 400, 140]; label = lab(`OCCUPANCY · ${conf}%`); }
+  if (type === "duress")     { box = [250, 150, 230, 180]; label = lab(`DURESS SIGNAL · ${conf}%`); }
+  if (type === "tamper")     { box = [20, 50, 600, 290]; label = lab(`VIEW BLOCKED · ${pick([8, 65, 92])}%`); }
+  if (type === "object")     { box = [255, 296, 75, 52]; label = lab(`UNATTENDED · ${f === 2 ? "5 MIN" : "WATCHING"}`); }
 
   return (
     <svg viewBox="0 0 640 360" className="block h-auto w-full" role="img" aria-label={`Incident frame, ${TYPES[type].label}, ${["5 seconds before", "event", "10 seconds after"][f]}`}>
@@ -284,16 +238,15 @@ export function Scene({ inc, type, frame }: { inc: Inc; type: IncType; frame: nu
           </>
         )}
       </g>
-      {fg}
-      {photo && <rect width={640} height={360} fill="#000" opacity={0.35} />}
+      {!photo && fg}
       {!photo && <rect width={640} height={360} fill="url(#scan)" opacity={0.5} />}
-      {!photo && <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill="none" stroke={col} strokeWidth={2} />}
-      {!photo && <rect x={box[0]} y={box[1] - 20} width={Math.min(label.length * 7.4 + 12, 300)} height={19} fill={col} />}
+      {!photo && <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill="none" stroke="#2dd4bf" strokeWidth={2} />}
+      {!photo && <rect x={box[0]} y={box[1] - 20} width={Math.min(label.length * 7.4 + 12, 300)} height={19} fill="#2dd4bf" />}
       {!photo && <text x={box[0] + 6} y={box[1] - 6} fontSize={11} fontWeight={500} fill="#06121c" style={mono}>{label}</text>}
-      <text x={12} y={22} fontSize={12} fill="#d8e4f5" style={mono}>CAM {inc.camera} · {inc.zone.toUpperCase()}</text>
-      <text x={12} y={347} fontSize={12} fill="#d8e4f5" style={mono}>{inc.time} ({["-5 s", "EVENT", "+10 s"][f]})</text>
-      <circle cx={612} cy={18} r={5} fill="#ff4d5e" />
-      <text x={598} y={22} fontSize={11} fill="#d8e4f5" textAnchor="end" style={mono}>CLIP</text>
+      {!photo && <text x={12} y={22} fontSize={12} fill="#d8e4f5" style={mono}>CAM {inc.camera} · {inc.zone.toUpperCase()}</text>}
+      {!photo && <text x={12} y={347} fontSize={12} fill="#d8e4f5" style={mono}>{inc.time} ({["-5 s", "EVENT", "+10 s"][f]})</text>}
+      {!photo && <circle cx={612} cy={18} r={5} fill="#ff4d5e" />}
+      {!photo && <text x={598} y={22} fontSize={11} fill="#d8e4f5" textAnchor="end" style={mono}>CLIP</text>}
     </svg>
   );
 }
